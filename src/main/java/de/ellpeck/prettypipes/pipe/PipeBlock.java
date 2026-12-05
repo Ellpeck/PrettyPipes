@@ -233,40 +233,16 @@ public class PipeBlock extends BaseEntityBlock implements SimpleWaterloggedBlock
         if (tile != null)
             tile.moduleDropCheck = 5;
 
-        var network = PipeNetwork.get(world);
-        var connections = 0;
-        var force = false;
-        for (var dir : Direction.values()) {
-            var value = newState.getValue(PipeBlock.DIRECTIONS.get(dir));
-            if (!value.isConnected())
-                continue;
-            connections++;
-            var otherState = world.getBlockState(pos.relative(dir));
-            // force a node if we're connecting to a different block (inventory etc.)
-            if (otherState.getBlock() != newState.getBlock()) {
-                force = true;
-                break;
-            }
-        }
-        if (force || connections > 2) {
-            network.addNode(pos, newState);
-        } else {
-            network.removeNode(pos);
-        }
-        network.onPipeChanged(pos, newState);
+        PipeNetwork.get(world).onPipeConnectableStateChanged(pos, newState);
     }
 
     @Override
     public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
         if (state.getBlock() != newState.getBlock()) {
             var network = PipeNetwork.get(worldIn);
-            network.removeNode(pos);
-            network.onPipeChanged(pos, state);
+            network.onPipeConnectableRemoved(pos, state);
             if (worldIn.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
                 Utility.dropInventory(pipe, pipe.modules);
-                for (var item : pipe.getItems())
-                    item.drop(worldIn, item.getContent());
-                pipe.getItems().clear();
                 if (pipe.cover != null)
                     pipe.removeCover();
                 for (var craft : pipe.getActiveCrafts()) {

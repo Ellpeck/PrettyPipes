@@ -4,9 +4,11 @@ import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.ListMultimap;
 import com.google.common.collect.Streams;
 import de.ellpeck.prettypipes.PrettyPipes;
+import de.ellpeck.prettypipes.Registry;
 import de.ellpeck.prettypipes.Utility;
 import de.ellpeck.prettypipes.misc.ItemEquality;
 import de.ellpeck.prettypipes.packets.PacketItemEnterPipe;
+import de.ellpeck.prettypipes.pipe.IPipeConnectable;
 import de.ellpeck.prettypipes.pipe.IPipeItem;
 import de.ellpeck.prettypipes.pipe.PipeBlock;
 import de.ellpeck.prettypipes.pipe.PipeBlockEntity;
@@ -483,11 +485,15 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
     }
 
     private NetworkEdge createEdge(BlockPos pos, BlockState state, Direction dir, boolean ignoreCurrBlocked) {
-        if (!ignoreCurrBlocked && !state.getValue(PipeBlock.DIRECTIONS.get(dir)).isConnected())
-            return null;
+        if (!ignoreCurrBlocked) {
+            var pipeConnectable = this.getConnectedPipe(pos, dir);
+            if (pipeConnectable == null)
+                return null;
+        }
         var currPos = pos.relative(dir);
         var currState = this.level.getBlockState(currPos);
-        if (!(currState.getBlock() instanceof PipeBlock))
+        var currPipeConnectable = this.level.getCapability(Registry.pipeConnectableCapability, currPos, currState, null, dir.getOpposite());
+        if (currPipeConnectable == null || (!ignoreCurrBlocked && !currPipeConnectable.isConnected(dir.getOpposite())))
             return null;
         this.startProfile("create_edge");
         var edge = new NetworkEdge();
@@ -504,17 +510,17 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
 
             var found = false;
             for (var nextDir : Direction.values()) {
-                if (!currState.getValue(PipeBlock.DIRECTIONS.get(nextDir)).isConnected())
+                if (!currPipeConnectable.isConnected(nextDir))
                     continue;
                 var offset = currPos.relative(nextDir);
-                var offState = this.level.getBlockState(offset);
-                if (!(offState.getBlock() instanceof PipeBlock))
+                var offPipeConnectable = this.getConnectedPipe(offset, nextDir.getOpposite());
+                if (offPipeConnectable == null)
                     continue;
                 if (edge.pipes.contains(offset))
                     continue;
                 edge.pipes.add(offset);
                 currPos = offset;
-                currState = offState;
+                currPipeConnectable = offPipeConnectable;
                 found = true;
                 break;
             }
@@ -602,6 +608,72 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
 
     private static String toNewlineDelimitedString(Collection<?> collection) {
         return collection.stream().map(c -> "\t" + c.toString()).collect(Collectors.joining("\n"));
+    }
+
+    /**
+     * Notifies the network that the pipe at {@code pos} was added or changed, so the network can update its nodes and
+     * edges. The block must already provide {@link Registry#pipeConnectableCapability} at {@code pos}. Safe to call
+     * more often than needed. When a side of your pipe connects to a Pretty Pipes pipe, also call this for that pipe's
+     * position.
+     */
+    public void onPipeConnectableStateChanged(BlockPos pos, BlockState state) {
+        var connections = 0;
+        var force = false;
+        var pipeConnectable = this.level.getCapability(Registry.pipeConnectableCapability, pos, state, null, Direction.UP);
+        if (pipeConnectable != null) {
+            for (var dir : Direction.values()) {
+                if (!pipeConnectable.isConnected(dir))
+                    continue;
+                connections++;
+                // force a node if we're connecting to something that isn't pipe (inventory etc.)
+                var other = this.getConnectedPipe(pos.relative(dir), dir.getOpposite());
+                if (other == null) {
+                    force = true;
+                    break;
+                }
+            }
+        }
+        if (force || connections > 2) {
+            this.addNode(pos, state);
+        } else {
+            this.removeNode(pos);
+        }
+        this.onPipeChanged(pos, state);
+    }
+
+    /**
+     * Notifies the network that the pipe at {@code pos} was removed. Drops any items still traveling through it. Call
+     * after the block at {@code pos} stops providing {@link Registry#pipeConnectableCapability}, so neighbors
+     * refreshing their edges no longer see it.
+     */
+    public void onPipeConnectableRemoved(BlockPos pos, BlockState state) {
+        this.removeNode(pos);
+        this.onPipeChanged(pos, state);
+        var items = this.getItemsInPipe(pos);
+        for (var item : items)
+            item.drop(this.level, item.getContent());
+        items.clear();
+    }
+
+    /**
+     * Moves the items currently in the pipe at {@code pos}. Call once per tick on client and server from the block
+     * entity at {@code pos}. Does nothing while the area isn't loaded.
+     */
+    public void tickItemsInPipe(BlockPos pos) {
+        if (!this.level.isAreaLoaded(pos, 1))
+            return;
+        var items = this.getItemsInPipe(pos);
+        for (var i = items.size() - 1; i >= 0; i--)
+            items.get(i).updateInPipe(this.level, pos);
+    }
+
+    /**
+     * Returns the {@link IPipeConnectable} at {@code pos} if it carries items through toward {@code side}, otherwise
+     * null. {@code side} is the side of {@code pos} being asked about and is the lookup side.
+     */
+    public IPipeConnectable getConnectedPipe(BlockPos pos, Direction side) {
+        var connectable = this.level.getCapability(Registry.pipeConnectableCapability, pos, side);
+        return connectable != null && connectable.isConnected(side) ? connectable : null;
     }
 
 }
