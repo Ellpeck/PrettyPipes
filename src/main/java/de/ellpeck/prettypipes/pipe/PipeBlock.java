@@ -233,14 +233,14 @@ public class PipeBlock extends BaseEntityBlock implements SimpleWaterloggedBlock
         if (tile != null)
             tile.moduleDropCheck = 5;
 
-        PipeNetwork.get(world).onPipeConnectableStateChanged(pos, newState);
+        PipeNetwork.get(world).onPipeConnectableStateChanged(pos);
     }
 
     @Override
     public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
         if (state.getBlock() != newState.getBlock()) {
             var network = PipeNetwork.get(worldIn);
-            network.onPipeConnectableRemoved(pos, state);
+            network.onPipeConnectableRemoved(pos);
             if (worldIn.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
                 Utility.dropInventory(pipe, pipe.modules);
                 if (pipe.cover != null)

@@ -131,9 +131,10 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
     }
 
     public void addNode(BlockPos pos, BlockState state) {
+        // state is no longer used but kept so existing callers don't break
         if (!this.isNode(pos)) {
             this.graph.addVertex(pos);
-            this.refreshNode(pos, state);
+            this.refreshNode(pos);
         }
     }
 
@@ -147,14 +148,13 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
     }
 
     public void onPipeChanged(BlockPos pos, BlockState state) {
-        var neighbors = this.createAllEdges(pos, state, true);
+        // state is no longer used but kept so existing callers don't break
+        var neighbors = this.createAllEdges(pos, true);
         // if we only have one neighbor, then there can't be any new connections
         if (neighbors.size() <= 1 && !this.isNode(pos))
             return;
-        for (var edge : neighbors) {
-            var end = edge.getEndPipe();
-            this.refreshNode(end, this.level.getBlockState(end));
-        }
+        for (var edge : neighbors)
+            this.refreshNode(edge.getEndPipe());
     }
 
     public ItemStack routeItem(BlockPos startPipePos, BlockPos startInventory, ItemStack stack, boolean preventOversending) {
@@ -431,10 +431,10 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
             .mapToInt(l -> l.stack.getCount()).sum();
     }
 
-    private void refreshNode(BlockPos pos, BlockState state) {
+    private void refreshNode(BlockPos pos) {
         this.startProfile("refresh_node");
         this.graph.removeAllEdges(new ArrayList<>(this.graph.edgesOf(pos)));
-        for (var edge : this.createAllEdges(pos, state, false))
+        for (var edge : this.createAllEdges(pos, false))
             this.addEdge(edge);
         this.endProfile();
     }
@@ -452,7 +452,7 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
         if (!(state.getBlock() instanceof PipeBlock))
             return null;
         for (var dir : Direction.values()) {
-            var edge = this.createEdge(pos, state, dir, false);
+            var edge = this.createEdge(pos, dir, false);
             if (edge != null)
                 return edge.getEndPipe();
         }
@@ -472,11 +472,11 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
         this.activeCrafts.entries().removeIf(c -> c.getValue().markCanceledOrResolve(this, true));
     }
 
-    private List<NetworkEdge> createAllEdges(BlockPos pos, BlockState state, boolean ignoreCurrBlocked) {
+    private List<NetworkEdge> createAllEdges(BlockPos pos, boolean ignoreCurrBlocked) {
         this.startProfile("create_all_edges");
         List<NetworkEdge> edges = new ArrayList<>();
         for (var dir : Direction.values()) {
-            var edge = this.createEdge(pos, state, dir, ignoreCurrBlocked);
+            var edge = this.createEdge(pos, dir, ignoreCurrBlocked);
             if (edge != null)
                 edges.add(edge);
         }
@@ -484,7 +484,7 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
         return edges;
     }
 
-    private NetworkEdge createEdge(BlockPos pos, BlockState state, Direction dir, boolean ignoreCurrBlocked) {
+    private NetworkEdge createEdge(BlockPos pos, Direction dir, boolean ignoreCurrBlocked) {
         if (!ignoreCurrBlocked) {
             var pipeConnectable = this.getConnectedPipe(pos, dir);
             if (pipeConnectable == null)
@@ -616,9 +616,10 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
      * more often than needed. When a side of your pipe connects to a Pretty Pipes pipe, also call this for that pipe's
      * position.
      */
-    public void onPipeConnectableStateChanged(BlockPos pos, BlockState state) {
+    public void onPipeConnectableStateChanged(BlockPos pos) {
         var connections = 0;
         var force = false;
+        var state = this.level.getBlockState(pos);
         var pipeConnectable = this.level.getCapability(Registry.pipeConnectableCapability, pos, state, null, Direction.UP);
         if (pipeConnectable != null) {
             for (var dir : Direction.values()) {
@@ -646,9 +647,9 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
      * after the block at {@code pos} stops providing {@link Registry#pipeConnectableCapability}, so neighbors
      * refreshing their edges no longer see it.
      */
-    public void onPipeConnectableRemoved(BlockPos pos, BlockState state) {
+    public void onPipeConnectableRemoved(BlockPos pos) {
         this.removeNode(pos);
-        this.onPipeChanged(pos, state);
+        this.onPipeChanged(pos, this.level.getBlockState(pos));
         var items = this.getItemsInPipe(pos);
         for (var item : items)
             item.drop(this.level, item.getContent());
