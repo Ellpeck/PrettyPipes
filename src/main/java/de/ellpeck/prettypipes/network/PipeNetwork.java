@@ -627,8 +627,9 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
                     continue;
                 connections++;
                 // force a node if we're connecting to something that isn't pipe (inventory etc.)
-                var other = this.getConnectedPipe(pos.relative(dir), dir.getOpposite());
-                if (other == null) {
+                // Pretty Pipes pipes only need to exist; other mods' pipes must connect back
+                var otherPos = pos.relative(dir);
+                if (this.getPipe(otherPos) == null && this.getConnectedPipe(otherPos, dir.getOpposite()) == null) {
                     force = true;
                     break;
                 }
