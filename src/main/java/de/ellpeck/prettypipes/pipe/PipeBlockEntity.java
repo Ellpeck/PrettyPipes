@@ -161,6 +161,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
             this.pressurizer.pressurizeItem(item.getContent(), false);
     }
 
+    @Override
     public boolean isConnected(Direction dir) {
         return this.getBlockState().getValue(PipeBlock.DIRECTIONS.get(dir)).isConnected();
     }
@@ -481,8 +482,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
 
         profiler.push("ticking_items");
         var items = pipe.getItems();
-        for (var i = items.size() - 1; i >= 0; i--)
-            items.get(i).updateInPipe(pipe);
+        PipeNetwork.get(level).tickItemsInPipe(pos);
         if (items.size() != pipe.lastItemAmount) {
             pipe.lastItemAmount = items.size();
             pipe.level.updateNeighbourForOutputSignal(pipe.worldPosition, pipe.getBlockState().getBlock());
