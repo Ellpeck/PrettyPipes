@@ -46,20 +46,13 @@ public class ItemTerminalWidget extends AbstractWidget {
         graphics.pose().translate(0, 0);
         if (this.selected)
             graphics.fill(this.getX(), this.getY(), this.getX() + 16, this.getY() + 16, -2130706433);
-        // TODO depth and color stuff here?
-        //RenderSystem.enableDepthTest();
         graphics.item(this.stack, this.getX(), this.getY());
         var amount = ItemTerminalWidget.displayAmount(!this.craftable ? this.stack.getCount() : 0);
         graphics.itemDecorations(mc.font, this.stack, this.getX(), this.getY(), amount);
         graphics.pose().translate(0, 0);
 
-        if (this.isHoveredOrFocused()) {
-            //RenderSystem.disableDepthTest();
-            //RenderSystem.colorMask(true, true, true, false);
+        if (this.isHoveredOrFocused())
             graphics.fillGradient(this.getX(), this.getY(), this.getX() + 16, this.getY() + 16, -2130706433, -2130706433);
-            //RenderSystem.colorMask(true, true, true, true);
-            //RenderSystem.enableDepthTest();
-        }
     }
 
     public void renderToolTip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
