@@ -53,7 +53,7 @@ public interface IPipeItem extends ValueIOSerializable {
     RenderState extractRenderState(BlockEntityRendererProvider.Context ctx, PipeBlockEntity blockEntity, float partialTicks, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress);
 
     @OnlyIn(Dist.CLIENT)
-    void render( PipeRenderer.State pipeState, RenderState state, Random random, PoseStack matrixStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera);
+    void render(PipeRenderer.State pipeState, RenderState state, Random random, PoseStack matrixStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera);
 
     static IPipeItem load(ValueInput input) {
         var type = Identifier.parse(input.getStringOr("type", null));

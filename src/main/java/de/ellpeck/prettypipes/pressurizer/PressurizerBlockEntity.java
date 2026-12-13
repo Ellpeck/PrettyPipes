@@ -10,12 +10,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -24,25 +22,30 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import javax.annotation.Nullable;
 
 public class PressurizerBlockEntity extends BlockEntity implements MenuProvider, IPipeConnectable {
 
-    public final ModifiableEnergyStorage storage = new ModifiableEnergyStorage(256000, 512, 0);
+    public final SimpleEnergyHandler storage = new SimpleEnergyHandler(256000, 512) {
+        @Override
+        protected void onEnergyChanged(int previousAmount) {
+            PressurizerBlockEntity.this.setChanged();
+        }
+    };
     private int lastEnergy;
 
     public PressurizerBlockEntity(BlockPos pos, BlockState state) {
         super(Registry.pressurizerBlockEntity, pos, state);
     }
 
-    public boolean pressurizeItem(ItemStack stack, boolean simulate) {
+    public boolean pressurizeItem(ItemStack stack, TransactionContext transaction) {
         var amount = 100 * stack.getCount();
-        return this.storage.extractInternal(amount, simulate) >= amount;
+        return this.storage.extract(amount, transaction) >= amount;
     }
 
     public float getEnergyPercentage() {
@@ -50,11 +53,11 @@ public class PressurizerBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     public int getEnergy() {
-        return this.storage.getEnergyStored();
+        return this.storage.getAmountAsInt();
     }
 
     public int getMaxEnergy() {
-        return this.storage.getMaxEnergyStored();
+        return this.storage.getCapacityAsInt();
     }
 
     @Override
@@ -66,7 +69,7 @@ public class PressurizerBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        this.storage.setEnergyStored(input.getIntOr("energy", 0));
+        this.storage.set(input.getIntOr("energy", 0));
     }
 
     @Override
@@ -112,30 +115,12 @@ public class PressurizerBlockEntity extends BlockEntity implements MenuProvider,
         }
 
         // send energy update and comparator output
-        if (pressurizer.lastEnergy != pressurizer.storage.getEnergyStored() && pressurizer.level.getGameTime() % 10 == 0) {
-            pressurizer.lastEnergy = pressurizer.storage.getEnergyStored();
+        if (pressurizer.lastEnergy != pressurizer.getEnergy() && pressurizer.level.getGameTime() % 10 == 0) {
+            pressurizer.lastEnergy = pressurizer.getEnergy();
             level.updateNeighbourForOutputSignal(pos, state.getBlock());
             Utility.sendBlockEntityToClients(pressurizer);
         }
     }
 
-    public static class ModifiableEnergyStorage extends EnergyStorage {
-
-        public ModifiableEnergyStorage(int capacity, int maxReceive, int maxExtract) {
-            super(capacity, maxReceive, maxExtract);
-        }
-
-        private void setEnergyStored(int energy) {
-            this.energy = energy;
-        }
-
-        private int extractInternal(int maxExtract, boolean simulate) {
-            var energyExtracted = Math.min(this.energy, maxExtract);
-            if (!simulate)
-                this.energy -= energyExtracted;
-            return energyExtracted;
-        }
-
-    }
 
 }

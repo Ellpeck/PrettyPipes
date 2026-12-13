@@ -260,7 +260,8 @@ public final class Registry {
         @SubscribeEvent
         public static void registerMenuScreens(RegisterMenuScreensEvent event) {
             event.register(Registry.pipeContainer, MainPipeGui::new);
-            event.register(Registry.itemTerminalContainer, ItemTerminalGui::new);
+            //noinspection RedundantTypeArguments -- for some reason this is necessary?
+            event.<ItemTerminalContainer, ItemTerminalGui>register(Registry.itemTerminalContainer, ItemTerminalGui::new);
             event.register(Registry.pressurizerContainer, PressurizerGui::new);
             event.register(Registry.craftingTerminalContainer, CraftingTerminalGui::new);
             event.register(Registry.extractionModuleContainer, ExtractionModuleGui::new);

@@ -4,6 +4,9 @@ import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.ListMultimap;
 import com.google.common.collect.Streams;
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import de.ellpeck.prettypipes.PrettyPipes;
 import de.ellpeck.prettypipes.Utility;
 import de.ellpeck.prettypipes.misc.ItemEquality;
@@ -22,6 +25,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.profiling.Profiler;
+import net.minecraft.world.entity.raid.Raids;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -30,6 +34,9 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.attachment.LevelAttachmentsSavedData;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.apache.commons.lang3.tuple.Pair;
@@ -43,6 +50,7 @@ import org.jgrapht.graph.DefaultListenableGraph;
 import org.jgrapht.graph.SimpleWeightedGraph;
 import org.jgrapht.traverse.BreadthFirstIterator;
 
+import java.io.DataOutput;
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -52,7 +60,16 @@ import java.util.stream.Stream;
 
 public class PipeNetwork extends SavedData implements GraphListener<BlockPos, NetworkEdge> {
 
-    private static final SavedDataType<PipeNetwork> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "pipe_network"), () -> PipeNetwork::new);
+    private static final SavedDataType<PipeNetwork> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "pipe_network"), PipeNetwork::new, l -> CompoundTag.CODEC.flatXmap(data -> {
+        var reporter = new ProblemReporter.Collector();
+        var network = new PipeNetwork(l, TagValueInput.create(reporter, l.registryAccess(), data));
+        return reporter.isEmpty() ? DataResult.success(network) : DataResult.error(() -> "Deserialization error in pipe network: " + reporter.getReport());
+    }, network -> {
+        var reporter = new ProblemReporter.Collector();
+        var data = TagValueOutput.createWithContext(reporter, l.registryAccess());
+        network.serialize(data);
+        return reporter.isEmpty() ? DataResult.success(data.buildResult()) : DataResult.error(() -> "Serialization error in pipe network: " + reporter.getReport());
+    }));
     private static PipeNetwork clientNetwork;
 
     public final ListenableGraph<BlockPos, NetworkEdge> graph;
@@ -63,27 +80,50 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
     private final ListMultimap<BlockPos, IPipeItem> pipeItems = ArrayListMultimap.create();
     private final ListMultimap<BlockPos, NetworkLock> networkLocks = ArrayListMultimap.create();
     private final ListMultimap<BlockPos, ActiveCraft> activeCrafts = ArrayListMultimap.create();
-    private Level level;
+    private final Level level;
 
-    public PipeNetwork() {
+    public PipeNetwork(Level level) {
         this.graph = new DefaultListenableGraph<>(new SimpleWeightedGraph<>(NetworkEdge.class));
         this.graph.addGraphListener(this);
         this.dijkstra = new DijkstraShortestPath<>(this.graph);
+        this.level = level;
     }
 
-    public PipeNetwork(CompoundTag nbt, HolderLookup.Provider provider) {
-        this();
-        for (var node : nbt.getList("nodes", Tag.TAG_INT_ARRAY))
-            this.graph.addVertex(Utility.readBlockPos(node));
-        var edges = nbt.getList("edges", Tag.TAG_COMPOUND);
-        for (var i = 0; i < edges.size(); i++)
-            this.addEdge(new NetworkEdge(provider, edges.getCompound(i)));
-        for (var item : Utility.deserializeAll(nbt.getList("items", Tag.TAG_COMPOUND), i -> IPipeItem.load(provider, i)))
+    public PipeNetwork(Level level, ValueInput input) {
+        this(level);
+        for (var node : input.listOrEmpty("nodes", BlockPos.CODEC))
+            this.graph.addVertex(node);
+        for (var edge : input.childrenListOrEmpty("edges"))
+            this.addEdge(new NetworkEdge(edge));
+        for (var data : input.childrenListOrEmpty("items")) {
+            var item = IPipeItem.load(data);
             this.pipeItems.put(item.getCurrentPipe(), item);
-        for (var lock : Utility.deserializeAll(nbt.getList("locks", Tag.TAG_COMPOUND), t -> new NetworkLock(provider, t)))
-            this.createNetworkLock(lock);
-        for (var craft : Utility.deserializeAll(nbt.getList("crafts", Tag.TAG_COMPOUND), t -> new ActiveCraft(provider, t)))
+        }
+        for (var lock : input.childrenListOrEmpty("locks"))
+            this.createNetworkLock(new NetworkLock(lock));
+        for (var data : input.childrenListOrEmpty("crafts")) {
+            var craft = new ActiveCraft(data);
             this.activeCrafts.put(craft.pipe, craft);
+        }
+    }
+
+
+    public void serialize(ValueOutput output) {
+        var nodes = output.list("nodes", BlockPos.CODEC);
+        for (var node : this.graph.vertexSet())
+            nodes.add(node);
+        var edges = output.childrenList("edges");
+        for (var edge : this.graph.edgeSet())
+            edge.serialize(edges.addChild());
+        var items = output.childrenList("items");
+        for (var item : this.pipeItems.values())
+            item.serialize(items.addChild());
+        var locks = output.childrenList("locks");
+        for (var lock : this.networkLocks.values())
+            lock.serialize(locks.addChild());
+        var crafts = output.childrenList("crafts");
+        for (var craft : this.activeCrafts.values())
+            craft.serialize(crafts.addChild());
     }
 
     @Override
@@ -112,27 +152,11 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
     @Override
     public String toString() {
         return "graph:\n\tnodes: " + this.graph.edgeSet() + "\n\tedges: " + this.graph.edgeSet() +
-            "\nnodeToConnectedNodes:\n" + PipeNetwork.toNewlineDelimitedString(this.nodeToConnectedNodes.entrySet()) +
-            "\ntileCache:\n" + PipeNetwork.toNewlineDelimitedString(this.tileCache.keySet()) +
-            "\npipeItems:\n" + PipeNetwork.toNewlineDelimitedString(this.pipeItems.entries()) +
-            "\nnetworkLocks:\n" + PipeNetwork.toNewlineDelimitedString(this.networkLocks.entries()) +
-            "\nactiveCrafts:\n" + PipeNetwork.toNewlineDelimitedString(this.activeCrafts.entries());
-    }
-
-    @Override
-    public CompoundTag save(CompoundTag nbt, HolderLookup.Provider provider) {
-        var nodes = new ListTag();
-        for (var node : this.graph.vertexSet())
-            nodes.add(NbtUtils.writeBlockPos(node));
-        nbt.put("nodes", nodes);
-        var edges = new ListTag();
-        for (var edge : this.graph.edgeSet())
-            edges.add(edge.serializeNBT(provider));
-        nbt.put("edges", edges);
-        nbt.put("items", Utility.serializeAll(this.pipeItems.values(), i -> i.serializeNBT(provider)));
-        nbt.put("locks", Utility.serializeAll(this.networkLocks.values(), l -> l.serializeNBT(provider)));
-        nbt.put("crafts", Utility.serializeAll(this.activeCrafts.values(), c -> c.serializeNBT(provider)));
-        return nbt;
+                "\nnodeToConnectedNodes:\n" + PipeNetwork.toNewlineDelimitedString(this.nodeToConnectedNodes.entrySet()) +
+                "\ntileCache:\n" + PipeNetwork.toNewlineDelimitedString(this.tileCache.keySet()) +
+                "\npipeItems:\n" + PipeNetwork.toNewlineDelimitedString(this.pipeItems.entries()) +
+                "\nnetworkLocks:\n" + PipeNetwork.toNewlineDelimitedString(this.networkLocks.entries()) +
+                "\nactiveCrafts:\n" + PipeNetwork.toNewlineDelimitedString(this.activeCrafts.entries());
     }
 
     public void addNode(BlockPos pos, BlockState state) {
@@ -348,8 +372,8 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
                     continue;
                 // add up all the items that should go to the same location
                 var existing = items.stream()
-                    .filter(s -> s.getLeft().equals(craft.resultDestPipe) && ItemEquality.compareItems(this.level.registryAccess(), s.getRight(), craft.resultStackRemain, equalityTypes))
-                    .findFirst();
+                        .filter(s -> s.getLeft().equals(craft.resultDestPipe) && ItemEquality.compareItems(this.level.registryAccess(), s.getRight(), craft.resultStackRemain, equalityTypes))
+                        .findFirst();
                 if (existing.isPresent()) {
                     existing.get().getRight().grow(craft.resultStackRemain.getCount());
                 } else {
@@ -363,8 +387,8 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
 
     public int getCurrentlyCraftingAmount(BlockPos destNode, ItemStack stack, boolean includeCanceled, ItemEquality... equalityTypes) {
         return this.getCurrentlyCrafting(destNode, includeCanceled).stream()
-            .filter(p -> p.getLeft().equals(destNode) && ItemEquality.compareItems(this.level.registryAccess(), p.getRight(), stack, equalityTypes))
-            .mapToInt(p -> p.getRight().getCount()).sum();
+                .filter(p -> p.getLeft().equals(destNode) && ItemEquality.compareItems(this.level.registryAccess(), p.getRight(), stack, equalityTypes))
+                .mapToInt(p -> p.getRight().getCount()).sum();
     }
 
     public List<Pair<BlockPos, ItemStack>> getAllCraftables(BlockPos node) {
@@ -436,8 +460,8 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
 
     public int getLockedAmount(BlockPos pos, ItemStack stack, NetworkLock ignoredLock, ItemEquality... equalityTypes) {
         return this.getNetworkLocks(pos).stream()
-            .filter(l -> !l.equals(ignoredLock) && ItemEquality.compareItems(this.level.registryAccess(), l.stack, stack, equalityTypes))
-            .mapToInt(l -> l.stack.getCount()).sum();
+                .filter(l -> !l.equals(ignoredLock) && ItemEquality.compareItems(this.level.registryAccess(), l.stack, stack, equalityTypes))
+                .mapToInt(l -> l.stack.getCount()).sum();
     }
 
     private void refreshNode(BlockPos pos, BlockState state) {
@@ -546,9 +570,9 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
             // sort destinations first by their priority (eg trash pipes should be last)
             // and then by their distance from the specified node
             ret = Streams.stream(new BreadthFirstIterator<>(this.graph, node))
-                .filter(p -> this.getPipe(p) != null)
-                .sorted(Comparator.<BlockPos>comparingInt(p -> this.getPipe(p).getPriority()).reversed().thenComparing(paths::getWeight))
-                .collect(Collectors.toList());
+                    .filter(p -> this.getPipe(p) != null)
+                    .sorted(Comparator.<BlockPos>comparingInt(p -> this.getPipe(p).getPriority()).reversed().thenComparing(paths::getWeight))
+                    .collect(Collectors.toList());
             this.nodeToConnectedNodes.put(node, ret);
             this.endProfile();
         }
@@ -582,8 +606,8 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
 
     public int getItemsOnTheWay(BlockPos goalInv, ItemStack type, ItemEquality... equalityTypes) {
         return this.getPipeItemsOnTheWay(goalInv)
-            .filter(i -> type == null || ItemEquality.compareItems(this.level.registryAccess(), i.getContent(), type, equalityTypes))
-            .mapToInt(i -> i.getItemsOnTheWay(goalInv)).sum();
+                .filter(i -> type == null || ItemEquality.compareItems(this.level.registryAccess(), i.getContent(), type, equalityTypes))
+                .mapToInt(i -> i.getItemsOnTheWay(goalInv)).sum();
     }
 
     public void startProfile(String name) {
@@ -598,15 +622,10 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
 
     public static PipeNetwork get(Level level) {
         if (level instanceof ServerLevel server) {
-            var ret = server.getDataStorage().computeIfAbsent(PipeNetwork.TYPE);
-            if (ret.level == null)
-                ret.level = level;
-            return ret;
+            return server.getDataStorage().computeIfAbsent(PipeNetwork.TYPE);
         } else {
-            if (PipeNetwork.clientNetwork == null || PipeNetwork.clientNetwork.level != level) {
-                PipeNetwork.clientNetwork = new PipeNetwork();
-                PipeNetwork.clientNetwork.level = level;
-            }
+            if (PipeNetwork.clientNetwork == null || PipeNetwork.clientNetwork.level != level)
+                PipeNetwork.clientNetwork = new PipeNetwork(level);
             return PipeNetwork.clientNetwork;
         }
     }

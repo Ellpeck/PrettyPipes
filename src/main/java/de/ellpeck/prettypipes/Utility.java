@@ -121,15 +121,6 @@ public final class Utility {
             e.connection.send(packet);
     }
 
-    public static BlockPos readBlockPos(Tag tag) {
-        if (tag instanceof IntArrayTag i) {
-            int[] arr = i.getAsIntArray();
-            if (arr.length == 3)
-                return new BlockPos(arr[0], arr[1], arr[2]);
-        }
-        return null;
-    }
-
     public static void copyInto(ItemStackHandler handler, ItemStackHandler dest) {
         dest.setSize(handler.getSlots());
         for (var i = 0; i < handler.getSlots(); i++)

@@ -43,6 +43,7 @@ import net.neoforged.neoforge.common.util.Lazy;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.apache.commons.lang3.tuple.Pair;
 
 import javax.annotation.Nonnull;
@@ -166,8 +167,12 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
         // an item might be re-routed from a previous location, but it should still count as a new item then
         if (!this.getItems().contains(item))
             this.getItems().add(item);
-        if (this.pressurizer != null)
-            this.pressurizer.pressurizeItem(item.getContent(), false);
+        if (this.pressurizer != null) {
+            try (var transaction = Transaction.openRoot()) {
+                this.pressurizer.pressurizeItem(item.getContent(), transaction);
+                transaction.commit();
+            }
+        }
     }
 
     public boolean isConnected(Direction dir) {
@@ -283,9 +288,13 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
     }
 
     public float getItemSpeed(ItemStack stack) {
-        var moduleSpeed = (float) this.streamModules().mapToDouble(m -> m.getRight().getItemSpeedIncrease(m.getLeft(), this)).sum();
-        var pressureSpeed = this.pressurizer != null && this.pressurizer.pressurizeItem(stack, true) ? 0.45F : 0;
-        return 0.05F + moduleSpeed + pressureSpeed;
+        var speed = 0.05F + (float) this.streamModules().mapToDouble(m -> m.getRight().getItemSpeedIncrease(m.getLeft(), this)).sum();
+        if (this.pressurizer != null) {
+            try (var transaction = Transaction.openRoot()) {
+                speed += this.pressurizer.pressurizeItem(stack, transaction) ? 0.45F : 0;
+            }
+        }
+        return speed;
     }
 
     public boolean canWork() {

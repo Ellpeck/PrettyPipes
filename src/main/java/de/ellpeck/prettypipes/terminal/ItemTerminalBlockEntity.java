@@ -14,9 +14,6 @@ import de.ellpeck.prettypipes.terminal.containers.ItemTerminalContainer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerPlayer;
@@ -104,6 +101,12 @@ public class ItemTerminalBlockEntity extends BlockEntity implements IPipeConnect
         var network = PipeNetwork.get(this.level);
         for (var lock : this.existingRequests)
             network.resolveNetworkLock(lock);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (this.level != null)
+            Utility.dropInventory(this, this.items);
     }
 
     public String getInvalidTerminalReason() {
