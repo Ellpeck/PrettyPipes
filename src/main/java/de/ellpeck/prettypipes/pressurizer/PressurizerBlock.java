@@ -82,8 +82,8 @@ public class PressurizerBlock extends BaseEntityBlock implements Registry.ICusto
     }
 
     @Override
-    public BlockItem createItem(Block block) {
-        return new BlockItem(block, new Item.Properties()) {
+    public BlockItem createItem(Block block, Item.Properties properties) {
+        return new BlockItem(block, properties) {
             @Override
             public void appendHoverText(ItemStack itemStack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag tooltipFlag) {
                 Utility.addTooltip(BuiltInRegistries.ITEM.getKey(this).getPath(), builder);

@@ -6,15 +6,9 @@
         "GIG"
     ],
     "key": {
-        "I": {
-            "item": "minecraft:iron_ingot"
-        },
-        "G": {
-            "item": "minecraft:gold_ingot"
-        },
-        "M": {
-            "item": "prettypipes:low_crafting_module"
-        }
+        "I": "minecraft:iron_ingot",
+        "G": "minecraft:gold_ingot",
+        "M": "prettypipes:low_crafting_module"
     },
     "result": {
         "id": "prettypipes:medium_crafting_module"

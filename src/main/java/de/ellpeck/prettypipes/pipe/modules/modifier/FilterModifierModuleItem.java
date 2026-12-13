@@ -12,14 +12,15 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public class FilterModifierModuleItem extends ModuleItem {
 
     public final ItemEquality.Type type;
 
-    public FilterModifierModuleItem(String name, ItemEquality.Type type) {
-        super(name, new Properties());
+    public FilterModifierModuleItem(String name, ItemEquality.Type type, Item.Properties properties) {
+        super(name, properties);
         this.type = type;
     }
 

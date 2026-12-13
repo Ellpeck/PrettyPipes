@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "P": {
-            "item": "minecraft:piston"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "P": "minecraft:piston",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:low_extraction_module"

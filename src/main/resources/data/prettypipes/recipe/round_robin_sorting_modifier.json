@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "H": {
-            "item": "minecraft:arrow"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "H": "minecraft:arrow",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:round_robin_sorting_modifier"

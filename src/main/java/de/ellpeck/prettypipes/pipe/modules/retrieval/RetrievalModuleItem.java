@@ -12,6 +12,7 @@ import de.ellpeck.prettypipes.pipe.containers.AbstractPipeContainer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 
@@ -24,8 +25,8 @@ public class RetrievalModuleItem extends ModuleItem {
     private final boolean preventOversending;
     public final int filterSlots;
 
-    public RetrievalModuleItem(String name, ModuleTier tier) {
-        super(name, new Properties());
+    public RetrievalModuleItem(String name, ModuleTier tier, Item.Properties properties) {
+        super(name, properties);
         this.maxExtraction = tier.forTier(1, 8, 16);
         this.speed = tier.forTier(40, 20, 10);
         this.filterSlots = tier.forTier(3, 6, 9);

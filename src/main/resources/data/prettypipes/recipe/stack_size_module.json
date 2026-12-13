@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "D": {
-            "item": "minecraft:dropper"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "D": "minecraft:dropper",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:stack_size_module"

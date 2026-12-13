@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "H": {
-            "item": "minecraft:anvil"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "H": "minecraft:anvil",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:mod_filter_modifier"

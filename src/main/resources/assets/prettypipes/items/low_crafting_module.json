@@ -1,0 +1,6 @@
+{
+    "model": {
+        "type": "minecraft:model",
+        "model": "prettypipes:item/low_crafting_module"
+    }
+}

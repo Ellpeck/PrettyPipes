@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "S": {
-            "item": "minecraft:sugar"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "S": "minecraft:sugar",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:low_speed_module"

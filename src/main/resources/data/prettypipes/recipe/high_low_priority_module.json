@@ -6,12 +6,8 @@
         "CCC"
     ],
     "key": {
-        "C": {
-            "tag": "c:cobblestones"
-        },
-        "M": {
-            "item": "prettypipes:medium_low_priority_module"
-        }
+        "C": "#c:cobblestones",
+        "M": "prettypipes:medium_low_priority_module"
     },
     "result": {
         "id": "prettypipes:high_low_priority_module"

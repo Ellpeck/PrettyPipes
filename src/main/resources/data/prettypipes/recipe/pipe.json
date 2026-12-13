@@ -6,18 +6,10 @@
         " C "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "I": {
-            "item": "minecraft:iron_bars"
-        },
-        "G": {
-            "tag": "c:glass_blocks"
-        },
-        "C": {
-            "item": "minecraft:copper_ingot"
-        }
+        "R": "minecraft:redstone",
+        "I": "minecraft:iron_bars",
+        "G":  "#c:glass_blocks",
+        "C": "minecraft:copper_ingot"
     },
     "result": {
         "id": "prettypipes:pipe",

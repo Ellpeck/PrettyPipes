@@ -7,6 +7,7 @@ import de.ellpeck.prettypipes.items.ModuleItem;
 import de.ellpeck.prettypipes.pipe.PipeBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -15,8 +16,8 @@ public class SortingModuleItem extends ModuleItem {
 
     private final Type type;
 
-    public SortingModuleItem(String name, Type type) {
-        super(name, new Properties());
+    public SortingModuleItem(String name, Type type, Item.Properties properties) {
+        super(name, properties);
         this.type = type;
     }
 

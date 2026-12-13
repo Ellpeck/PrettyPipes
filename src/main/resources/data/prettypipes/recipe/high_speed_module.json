@@ -6,15 +6,9 @@
         "GBG"
     ],
     "key": {
-        "G": {
-            "item": "minecraft:gold_ingot"
-        },
-        "M": {
-            "item": "prettypipes:medium_speed_module"
-        },
-        "B": {
-            "item": "minecraft:sugar"
-        }
+        "G": "minecraft:gold_ingot",
+        "M": "prettypipes:medium_speed_module",
+        "B": "minecraft:sugar"
     },
     "result": {
         "id": "prettypipes:high_speed_module"

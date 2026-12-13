@@ -6,12 +6,8 @@
         " I "
     ],
     "key": {
-        "I": {
-            "item": "minecraft:iron_ingot"
-        },
-        "M": {
-            "item": "prettypipes:low_extraction_module"
-        }
+        "I": "minecraft:iron_ingot",
+        "M": "prettypipes:low_extraction_module"
     },
     "result": {
         "id": "prettypipes:medium_extraction_module"

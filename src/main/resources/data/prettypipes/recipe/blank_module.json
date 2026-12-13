@@ -6,18 +6,10 @@
         "QRQ"
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "P": {
-            "item": "prettypipes:pipe"
-        },
-        "S": {
-            "item": "minecraft:stone_slab"
-        },
-        "Q": {
-            "item": "minecraft:quartz"
-        }
+        "R": "minecraft:redstone",
+        "P": "prettypipes:pipe",
+        "S": "minecraft:stone_slab",
+        "Q": "minecraft:quartz"
     },
     "result": {
         "id": "prettypipes:blank_module"

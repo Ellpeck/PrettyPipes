@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "C": {
-            "item": "minecraft:paper"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "C": "minecraft:paper",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:low_high_priority_module"

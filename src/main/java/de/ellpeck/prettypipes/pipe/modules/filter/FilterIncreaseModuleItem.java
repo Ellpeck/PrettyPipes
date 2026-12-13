@@ -8,12 +8,13 @@ import de.ellpeck.prettypipes.pipe.PipeBlockEntity;
 import de.ellpeck.prettypipes.pipe.containers.AbstractPipeContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public class FilterIncreaseModuleItem extends ModuleItem {
 
-    public FilterIncreaseModuleItem() {
-        super("filter_increase_modifier", new Properties());
+    public FilterIncreaseModuleItem(Item.Properties properties) {
+        super("filter_increase_modifier", properties);
     }
 
     @Override

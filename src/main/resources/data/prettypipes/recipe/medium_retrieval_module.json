@@ -6,15 +6,9 @@
         " I "
     ],
     "key": {
-        "I": {
-            "item": "minecraft:gold_ingot"
-        },
-        "M": {
-            "item": "prettypipes:low_retrieval_module"
-        },
-        "R": {
-            "item": "minecraft:redstone_block"
-        }
+        "I": "minecraft:gold_ingot",
+        "M": "prettypipes:low_retrieval_module",
+        "R": "minecraft:redstone_block"
     },
     "result": {
         "id": "prettypipes:medium_retrieval_module"

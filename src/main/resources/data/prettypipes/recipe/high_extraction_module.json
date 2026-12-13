@@ -6,15 +6,9 @@
         "GGG"
     ],
     "key": {
-        "D": {
-            "item": "minecraft:diamond"
-        },
-        "G": {
-            "item": "minecraft:gold_ingot"
-        },
-        "M": {
-            "item": "prettypipes:medium_extraction_module"
-        }
+        "D": "minecraft:diamond",
+        "G": "minecraft:gold_ingot",
+        "M": "prettypipes:medium_extraction_module"
     },
     "result": {
         "id": "prettypipes:high_extraction_module"

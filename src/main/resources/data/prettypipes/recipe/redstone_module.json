@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "S": {
-            "item": "minecraft:redstone_torch"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "S": "minecraft:redstone_torch",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:redstone_module"

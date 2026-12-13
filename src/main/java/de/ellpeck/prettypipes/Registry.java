@@ -67,7 +67,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -79,10 +79,11 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.apache.commons.lang3.function.TriFunction;
 
 import java.util.Comparator;
 import java.util.Locale;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 
 @EventBusSubscriber
 public final class Registry {
@@ -121,19 +122,19 @@ public final class Registry {
     @SubscribeEvent
     public static void register(RegisterEvent event) {
         event.register(Registries.BLOCK, h -> {
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "pipe"), Registry.pipeBlock = new PipeBlock(Properties.of().strength(2).sound(SoundType.STONE).noOcclusion()));
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "item_terminal"), Registry.itemTerminalBlock = new ItemTerminalBlock(Properties.of().strength(3).sound(SoundType.STONE)));
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "crafting_terminal"), Registry.craftingTerminalBlock = new CraftingTerminalBlock(Properties.of().strength(3).sound(SoundType.STONE)));
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "pressurizer"), Registry.pressurizerBlock = new PressurizerBlock(Properties.of().strength(3).sound(SoundType.STONE)));
+            Registry.pipeBlock = Registry.registerBlock(h, "pipe", p -> new PipeBlock(p.strength(2).sound(SoundType.STONE).noOcclusion()));
+            Registry.itemTerminalBlock = Registry.registerBlock(h, "item_terminal", p -> new ItemTerminalBlock(p.strength(3).sound(SoundType.STONE)));
+            Registry.craftingTerminalBlock = Registry.registerBlock(h, "crafting_terminal", p -> new CraftingTerminalBlock(p.strength(3).sound(SoundType.STONE)));
+            Registry.pressurizerBlock = Registry.registerBlock(h, "pressurizer", p -> new PressurizerBlock(p.strength(3).sound(SoundType.STONE)));
         });
 
         event.register(Registries.ITEM, h -> {
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "wrench"), Registry.wrenchItem = new WrenchItem());
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "blank_module"), new Item(new Item.Properties()));
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "pipe_frame"), Registry.pipeFrameItem = new PipeFrameItem());
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "stack_size_module"), new StackSizeModuleItem());
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "redstone_module"), new RedstoneModuleItem());
-            h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "filter_increase_modifier"), new FilterIncreaseModuleItem());
+            Registry.wrenchItem = Registry.registerItem(h, "wrench", WrenchItem::new);
+            Registry.registerItem(h, "blank_module", Item::new);
+            Registry.pipeFrameItem = Registry.registerItem(h, "pipe_frame", PipeFrameItem::new);
+            Registry.registerItem(h, "stack_size_module", StackSizeModuleItem::new);
+            Registry.registerItem(h, "redstone_module", RedstoneModuleItem::new);
+            Registry.registerItem(h, "filter_increase_modifier", FilterIncreaseModuleItem::new);
 
             Registry.registerTieredModule(h, "extraction_module", ExtractionModuleItem::new);
             Registry.registerTieredModule(h, "filter_module", FilterModuleItem::new);
@@ -145,16 +146,17 @@ public final class Registry {
 
             for (var type : ItemEquality.Type.values()) {
                 var name = type.name().toLowerCase(Locale.ROOT) + "_filter_modifier";
-                h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, name), new FilterModifierModuleItem(name, type));
+                Registry.registerItem(h, name, p -> new FilterModifierModuleItem(name, type, p));
             }
             for (var type : SortingModuleItem.Type.values()) {
                 var name = type.name().toLowerCase(Locale.ROOT) + "_sorting_modifier";
-                h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, name), new SortingModuleItem(name, type));
+                Registry.registerItem(h, name, p -> new SortingModuleItem(name, type, p));
             }
 
-            BuiltInRegistries.BLOCK.entrySet().stream().filter(b -> b.getKey().registry().getNamespace().equals(PrettyPipes.ID)).forEach(b -> {
+            BuiltInRegistries.BLOCK.entrySet().stream().filter(b -> b.getKey().identifier().getNamespace().equals(PrettyPipes.ID)).forEach(b -> {
                 var block = b.getValue();
-                h.register(b.getKey().registry(), block instanceof ICustomBlockItem custom ? custom.createItem(block) : new BlockItem(block, new Item.Properties()));
+                var properties = new Item.Properties().setId(ResourceKey.create(Registries.ITEM, b.getKey().identifier())).useBlockDescriptionPrefix();
+                h.register(b.getKey().identifier(), block instanceof ICustomBlockItem custom ? custom.createItem(block, properties) : new BlockItem(block, properties));
             });
         });
 
@@ -185,14 +187,14 @@ public final class Registry {
             Registry.filterModifierModuleContainer = Registry.registerPipeContainer(h, "filter_modifier_module");
         });
 
-        event.register(BuiltInRegistries.CREATIVE_MODE_TAB.key(), h -> {
+        event.register(Registries.CREATIVE_MODE_TAB, h -> {
             h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "tab"), CreativeModeTab.builder()
-                .title(Component.translatable("item_group." + PrettyPipes.ID + ".tab"))
-                .icon(() -> new ItemStack(Registry.wrenchItem))
-                .displayItems((_, output) -> BuiltInRegistries.ITEM.entrySet().stream()
-                    .filter(b -> b.getKey().registry().getNamespace().equals(PrettyPipes.ID))
-                    .sorted(Comparator.comparing(b -> b.getValue().getClass().getSimpleName()))
-                    .forEach(b -> output.accept(b.getValue()))).build()
+                    .title(Component.translatable("item_group." + PrettyPipes.ID + ".tab"))
+                    .icon(() -> new ItemStack(Registry.wrenchItem))
+                    .displayItems((_, output) -> BuiltInRegistries.ITEM.entrySet().stream()
+                            .filter(b -> b.getKey().identifier().getNamespace().equals(PrettyPipes.ID))
+                            .sorted(Comparator.comparing(b -> b.getValue().getClass().getSimpleName()))
+                            .forEach(b -> output.accept(b.getValue()))).build()
             );
         });
 
@@ -223,13 +225,13 @@ public final class Registry {
     @SubscribeEvent
     public static void registerPayloads(final RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar(PrettyPipes.ID);
-        registrar.playBidirectional(PacketItemEnterPipe.TYPE, PacketItemEnterPipe.CODEC, PacketItemEnterPipe::onMessage);
-        registrar.playBidirectional(PacketButton.TYPE, PacketButton.CODEC, PacketButton::onMessage);
-        registrar.playBidirectional(PacketCraftingModuleTransfer.TYPE, PacketCraftingModuleTransfer.CODEC, PacketCraftingModuleTransfer::onMessage);
-        registrar.playBidirectional(PacketGhostSlot.TYPE, PacketGhostSlot.CODEC, PacketGhostSlot::onMessage);
+        registrar.playToClient(PacketItemEnterPipe.TYPE, PacketItemEnterPipe.CODEC, PacketItemEnterPipe::onMessage);
+        registrar.playToClient(PacketNetworkItems.TYPE, PacketNetworkItems.CODEC, PacketNetworkItems::onMessage);
+        registrar.playToServer(PacketButton.TYPE, PacketButton.CODEC, PacketButton::onMessage);
+        registrar.playToServer(PacketCraftingModuleTransfer.TYPE, PacketCraftingModuleTransfer.CODEC, PacketCraftingModuleTransfer::onMessage);
         registrar.playToServer(PacketFilterSlot.TYPE, PacketFilterSlot.CODEC, PacketFilterSlot::onMessage);
-        registrar.playBidirectional(PacketNetworkItems.TYPE, PacketNetworkItems.CODEC, PacketNetworkItems::onMessage);
-        registrar.playBidirectional(PacketRequest.TYPE, PacketRequest.CODEC, PacketRequest::onMessage);
+        registrar.playToServer(PacketRequest.TYPE, PacketRequest.CODEC, PacketRequest::onMessage);
+        registrar.playBidirectional(PacketGhostSlot.TYPE, PacketGhostSlot.CODEC, PacketGhostSlot::onMessage, PacketGhostSlot::onMessage);
     }
 
     private static <T extends AbstractPipeContainer<?>> MenuType<T> registerPipeContainer(RegisterEvent.RegisterHelper<MenuType<?>> helper, String name) {
@@ -243,9 +245,23 @@ public final class Registry {
         return type;
     }
 
-    private static void registerTieredModule(RegisterEvent.RegisterHelper<Item> helper, String name, BiFunction<String, ModuleTier, ModuleItem> item) {
+    private static void registerTieredModule(RegisterEvent.RegisterHelper<Item> helper, String name, TriFunction<String, ModuleTier, Item.Properties, ModuleItem> item) {
         for (var tier : ModuleTier.values())
-            helper.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, tier.name().toLowerCase(Locale.ROOT) + "_" + name), item.apply(name, tier));
+            Registry.registerItem(helper, tier.name().toLowerCase(Locale.ROOT) + "_" + name, p -> item.apply(name, tier, p));
+    }
+
+    private static Block registerBlock(RegisterEvent.RegisterHelper<Block> helper, String name, Function<BlockBehaviour.Properties, Block> construct) {
+        var identifier = Identifier.fromNamespaceAndPath(PrettyPipes.ID, name);
+        var block = construct.apply(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, identifier)));
+        helper.register(identifier, block);
+        return block;
+    }
+
+    private static Item registerItem(RegisterEvent.RegisterHelper<Item> helper, String name, Function<Item.Properties, Item> construct) {
+        var identifier = Identifier.fromNamespaceAndPath(PrettyPipes.ID, name);
+        var item = construct.apply(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, identifier)));
+        helper.register(identifier, item);
+        return item;
     }
 
     @EventBusSubscriber(value = Dist.CLIENT)
@@ -276,6 +292,6 @@ public final class Registry {
     }
 
     public interface ICustomBlockItem {
-        BlockItem createItem(Block block);
+        BlockItem createItem(Block block, Item.Properties properties);
     }
 }

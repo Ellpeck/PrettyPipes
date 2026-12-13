@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "H": {
-            "item": "minecraft:hopper"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "H": "minecraft:hopper",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:low_filter_module"

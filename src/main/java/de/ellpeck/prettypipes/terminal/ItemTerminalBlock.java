@@ -59,11 +59,6 @@ public class ItemTerminalBlock extends BaseEntityBlock implements Registry.ICust
         return InteractionResult.SUCCESS;
     }
 
-    @Override
-    public void onBlockStateChange(LevelReader level, BlockPos pos, BlockState oldState, BlockState newState) {
-        super.onBlockStateChange(level, pos, oldState, newState);
-    }
-
     @org.jetbrains.annotations.Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
@@ -82,8 +77,8 @@ public class ItemTerminalBlock extends BaseEntityBlock implements Registry.ICust
     }
 
     @Override
-    public BlockItem createItem(Block block) {
-        return new BlockItem(block, new Item.Properties()) {
+    public BlockItem createItem(Block block, Item.Properties properties) {
+        return new BlockItem(block, properties) {
             @Override
             public void appendHoverText(ItemStack itemStack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag tooltipFlag) {
                 Utility.addTooltip(BuiltInRegistries.ITEM.getKey(this).getPath(), builder);

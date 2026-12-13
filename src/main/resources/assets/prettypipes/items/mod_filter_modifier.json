@@ -1,0 +1,6 @@
+{
+    "model": {
+        "type": "minecraft:model",
+        "model": "prettypipes:item/mod_filter_modifier"
+    }
+}

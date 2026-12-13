@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "P": {
-            "item": "minecraft:crafting_table"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "P": "minecraft:crafting_table",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:low_crafting_module"

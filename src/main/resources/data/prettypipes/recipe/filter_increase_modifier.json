@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "B": {
-            "item": "minecraft:iron_bars"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "B": "minecraft:iron_bars",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:filter_increase_modifier"

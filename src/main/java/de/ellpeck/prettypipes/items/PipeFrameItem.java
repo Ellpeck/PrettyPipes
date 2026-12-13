@@ -20,8 +20,8 @@ import java.util.function.Consumer;
 
 public class PipeFrameItem extends Item {
 
-    public PipeFrameItem() {
-        super(new Properties());
+    public PipeFrameItem(Item.Properties properties) {
+        super(properties);
     }
 
     // HangingEntityItem copypasta mostly, since it hardcodes the entities bleh

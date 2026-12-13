@@ -6,15 +6,9 @@
         " R "
     ],
     "key": {
-        "R": {
-            "item": "minecraft:redstone"
-        },
-        "H": {
-            "item": "minecraft:iron_ore"
-        },
-        "M": {
-            "item": "prettypipes:blank_module"
-        }
+        "R": "minecraft:redstone",
+        "H": "minecraft:iron_ore",
+        "M": "prettypipes:blank_module"
     },
     "result": {
         "id": "prettypipes:tag_filter_modifier"

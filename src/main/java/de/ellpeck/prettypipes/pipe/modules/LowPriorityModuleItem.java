@@ -4,14 +4,15 @@ import de.ellpeck.prettypipes.items.IModule;
 import de.ellpeck.prettypipes.items.ModuleItem;
 import de.ellpeck.prettypipes.items.ModuleTier;
 import de.ellpeck.prettypipes.pipe.PipeBlockEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public class LowPriorityModuleItem extends ModuleItem {
 
     private final int priority;
 
-    public LowPriorityModuleItem(String name, ModuleTier tier) {
-        super(name, new Properties());
+    public LowPriorityModuleItem(String name, ModuleTier tier, Item.Properties properties) {
+        super(name, properties);
         this.priority = tier.forTier(-50, -100, -200);
     }
 

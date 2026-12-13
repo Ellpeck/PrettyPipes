@@ -49,10 +49,8 @@ public interface IPipeItem extends ValueIOSerializable {
 
     int getItemsOnTheWay(BlockPos goalInv);
 
-    @OnlyIn(Dist.CLIENT)
     RenderState extractRenderState(BlockEntityRendererProvider.Context ctx, PipeBlockEntity blockEntity, float partialTicks, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress);
 
-    @OnlyIn(Dist.CLIENT)
     void render(PipeRenderer.State pipeState, RenderState state, Random random, PoseStack matrixStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera);
 
     static IPipeItem load(ValueInput input) {
@@ -61,7 +59,6 @@ public interface IPipeItem extends ValueIOSerializable {
         return func != null ? func.apply(type, input) : null;
     }
 
-    @OnlyIn(Dist.CLIENT)
     class RenderState {
         public final ItemStackRenderState item = new ItemStackRenderState();
         public float x;

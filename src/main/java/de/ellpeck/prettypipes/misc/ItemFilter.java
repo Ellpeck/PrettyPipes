@@ -58,7 +58,6 @@ public class ItemFilter {
         return slots;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public List<AbstractWidget> getButtons(Screen gui, int x, int y, boolean rightAligned) {
         List<AbstractWidget> buttons = new ArrayList<>();
         if (this.canModifyWhitelist) {

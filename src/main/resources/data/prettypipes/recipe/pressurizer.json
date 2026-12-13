@@ -6,15 +6,9 @@
         "TST"
     ],
     "key": {
-        "S": {
-            "item": "prettypipes:high_speed_module"
-        },
-        "R": {
-            "item": "minecraft:redstone_block"
-        },
-        "T": {
-            "item": "minecraft:iron_ingot"
-        }
+        "S": "prettypipes:high_speed_module",
+        "R": "minecraft:redstone_block",
+        "T": "minecraft:iron_ingot"
     },
     "result": {
         "id": "prettypipes:pressurizer"

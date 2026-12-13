@@ -11,6 +11,7 @@ import de.ellpeck.prettypipes.pipe.containers.AbstractPipeContainer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 
@@ -19,8 +20,8 @@ public class FilterModuleItem extends ModuleItem {
     public final int filterSlots;
     private final boolean canPopulateFromInventories;
 
-    public FilterModuleItem(String name, ModuleTier tier) {
-        super(name, new Properties());
+    public FilterModuleItem(String name, ModuleTier tier, Item.Properties properties) {
+        super(name, properties);
         this.filterSlots = tier.forTier(5, 9, 18);
         this.canPopulateFromInventories = tier.forTier(false, false, true);
     }

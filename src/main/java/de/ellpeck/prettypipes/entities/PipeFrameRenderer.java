@@ -52,7 +52,6 @@ public class PipeFrameRenderer extends ItemFrameRenderer<PipeFrameEntity> {
         ((RenderState) state).amount = entity.getAmount();
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static class RenderState extends ItemFrameRenderState {
         public int amount;
     }

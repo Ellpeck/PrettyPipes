@@ -28,9 +28,9 @@ import java.util.function.Consumer;
 
 public class WrenchItem extends Item {
 
-    public WrenchItem() {
+    public WrenchItem(Item.Properties properties) {
         // TODO check if this actually makes the wrench enchantable
-        super(new Item.Properties().stacksTo(1).component(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
+        super(properties.stacksTo(1).component(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
     }
 
     @Override

@@ -6,24 +6,12 @@
         "IPD"
     ],
     "key": {
-        "E": {
-            "item": "prettypipes:high_extraction_module"
-        },
-        "R": {
-            "item": "prettypipes:high_retrieval_module"
-        },
-        "P": {
-            "item": "minecraft:ender_pearl"
-        },
-        "I": {
-            "item": "minecraft:iron_block"
-        },
-        "C": {
-            "tag": "c:chests"
-        },
-        "D": {
-            "item": "minecraft:diamond"
-        }
+        "E": "prettypipes:high_extraction_module",
+        "R": "prettypipes:high_retrieval_module",
+        "P": "minecraft:ender_pearl",
+        "I": "minecraft:iron_block",
+        "C": "#c:chests",
+        "D": "minecraft:diamond"
     },
     "result": {
         "id": "prettypipes:item_terminal"
