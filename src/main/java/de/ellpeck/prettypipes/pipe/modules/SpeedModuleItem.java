@@ -17,17 +17,17 @@ public class SpeedModuleItem extends ModuleItem {
     }
 
     @Override
-    public boolean isCompatible(ItemStack module, PipeBlockEntity tile, IModule other) {
+    public boolean isCompatible(ItemStack module, int moduleSlot, PipeBlockEntity tile, IModule other) {
         return !(other instanceof SpeedModuleItem);
     }
 
     @Override
-    public boolean hasContainer(ItemStack module, PipeBlockEntity tile) {
+    public boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return false;
     }
 
     @Override
-    public float getItemSpeedIncrease(ItemStack module, PipeBlockEntity tile) {
+    public float getItemSpeedIncrease(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return this.speedIncrease;
     }
 

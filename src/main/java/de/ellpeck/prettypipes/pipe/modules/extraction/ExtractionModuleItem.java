@@ -14,7 +14,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 public class ExtractionModuleItem extends ModuleItem {
 
@@ -32,7 +33,7 @@ public class ExtractionModuleItem extends ModuleItem {
     }
 
     @Override
-    public void tick(ItemStack module, PipeBlockEntity tile) {
+    public void tick(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         if (!tile.shouldWorkNow(this.speed) || !tile.canWork())
             return;
         var filter = this.getItemFilter(module, tile);
@@ -58,37 +59,37 @@ public class ExtractionModuleItem extends ModuleItem {
     }
 
     @Override
-    public boolean canNetworkSee(ItemStack module, PipeBlockEntity tile, Direction direction, IItemHandler handler) {
+    public boolean canNetworkSee(ItemStack module, int moduleSlot, PipeBlockEntity tile, Direction direction, ResourceHandler<ItemResource> handler) {
         return !this.getDirectionSelector(module, tile).has(direction);
     }
 
     @Override
-    public boolean canAcceptItem(ItemStack module, PipeBlockEntity tile, ItemStack stack, Direction direction, IItemHandler destination) {
+    public boolean canAcceptItem(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemResource resource, Direction direction, ResourceHandler<ItemResource> destination) {
         return !this.getDirectionSelector(module, tile).has(direction);
     }
 
     @Override
-    public boolean isCompatible(ItemStack module, PipeBlockEntity tile, IModule other) {
+    public boolean isCompatible(ItemStack module, int moduleSlot, PipeBlockEntity tile, IModule other) {
         return !(other instanceof ExtractionModuleItem);
     }
 
     @Override
-    public boolean hasContainer(ItemStack module, PipeBlockEntity tile) {
+    public boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return true;
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
         return new ExtractionModuleContainer(Registry.extractionModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
     }
 
     @Override
-    public ItemFilter getItemFilter(ItemStack module, PipeBlockEntity tile) {
+    public ItemFilter getItemFilter(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return new ItemFilter(this.filterSlots, module, tile);
     }
 
     @Override
-    public DirectionSelector getDirectionSelector(ItemStack module, PipeBlockEntity tile) {
+    public DirectionSelector getDirectionSelector(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return new DirectionSelector(module, tile);
     }
 

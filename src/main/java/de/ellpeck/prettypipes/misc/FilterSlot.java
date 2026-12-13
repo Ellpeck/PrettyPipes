@@ -3,16 +3,18 @@ package de.ellpeck.prettypipes.misc;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.IndexModifier;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import org.jetbrains.annotations.NotNull;
 
-public class FilterSlot extends SlotItemHandler {
+public class FilterSlot extends ResourceHandlerSlot {
 
     private final boolean onlyOneItem;
 
-    public FilterSlot(IItemHandler itemHandler, int index, int xPosition, int yPosition, boolean onlyOneItem) {
-        super(itemHandler, index, xPosition, yPosition);
+    public FilterSlot(ResourceHandler<ItemResource> handler, IndexModifier<ItemResource> slotModifier, int handlerSlot, int xPosition, int yPosition, boolean onlyOneItem) {
+        super(handler, slotModifier, handlerSlot, xPosition, yPosition);
         this.onlyOneItem = onlyOneItem;
     }
 
@@ -30,11 +32,11 @@ public class FilterSlot extends SlotItemHandler {
     public void slotClick(AbstractContainerMenu menu, ItemStack itemStack) {
         this.slotClickMethod(this.getItem(), itemStack);
     }
+
     private void slotClick(AbstractContainerMenu menu) {
         var heldStack = menu.getCarried();
         var stackInSlot = this.getItem();
-
-        slotClickMethod(stackInSlot, heldStack);
+        this.slotClickMethod(stackInSlot, heldStack);
     }
 
     private void slotClickMethod(ItemStack stackInSlot, ItemStack itemStack) {

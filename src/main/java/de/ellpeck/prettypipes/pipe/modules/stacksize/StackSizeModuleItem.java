@@ -15,6 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 public class StackSizeModuleItem extends ModuleItem {
 
@@ -23,7 +25,7 @@ public class StackSizeModuleItem extends ModuleItem {
     }
 
     @Override
-    public int getMaxInsertionAmount(ItemStack module, PipeBlockEntity tile, ItemStack stack, IItemHandler destination) {
+    public int getMaxInsertionAmount(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemResource resource, ResourceHandler<ItemResource> destination) {
         var types = ItemFilter.getEqualityTypes(tile);
         var data = module.getOrDefault(Data.TYPE, Data.DEFAULT);
         var max = data.maxStackSize;
@@ -44,17 +46,17 @@ public class StackSizeModuleItem extends ModuleItem {
     }
 
     @Override
-    public boolean isCompatible(ItemStack module, PipeBlockEntity tile, IModule other) {
+    public boolean isCompatible(ItemStack module, int moduleSlot, PipeBlockEntity tile, IModule other) {
         return !(other instanceof StackSizeModuleItem);
     }
 
     @Override
-    public boolean hasContainer(ItemStack module, PipeBlockEntity tile) {
+    public boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return true;
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
         return new StackSizeModuleContainer(Registry.stackSizeModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
     }
 

@@ -25,17 +25,17 @@ public class FilterModifierModuleItem extends ModuleItem {
     }
 
     @Override
-    public boolean isCompatible(ItemStack module, PipeBlockEntity tile, IModule other) {
+    public boolean isCompatible(ItemStack module, int moduleSlot, PipeBlockEntity tile, IModule other) {
         return other != this;
     }
 
     @Override
-    public boolean hasContainer(ItemStack module, PipeBlockEntity tile) {
+    public boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return this.type == ItemEquality.Type.TAG;
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
         return new FilterModifierModuleContainer(Registry.filterModifierModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
     }
 

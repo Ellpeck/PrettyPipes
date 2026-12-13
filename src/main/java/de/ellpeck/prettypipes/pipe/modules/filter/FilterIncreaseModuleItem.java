@@ -18,22 +18,22 @@ public class FilterIncreaseModuleItem extends ModuleItem {
     }
 
     @Override
-    public boolean isCompatible(ItemStack module, PipeBlockEntity tile, IModule other) {
+    public boolean isCompatible(ItemStack module, int moduleSlot, PipeBlockEntity tile, IModule other) {
         return true;
     }
 
     @Override
-    public boolean hasContainer(ItemStack module, PipeBlockEntity tile) {
+    public boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return true;
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
         return new FilterIncreaseModuleContainer(Registry.filterIncreaseModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
     }
 
     @Override
-    public ItemFilter getItemFilter(ItemStack module, PipeBlockEntity tile) {
+    public ItemFilter getItemFilter(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         var filter = new ItemFilter(27, module, tile);
         filter.canModifyWhitelist = false;
         return filter;

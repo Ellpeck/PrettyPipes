@@ -62,7 +62,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
                 var item = s.getItem();
                 if (!(item instanceof IModule module))
                     return false;
-                return PipeBlockEntity.this.streamModules().allMatch(m -> module.isCompatible(s, PipeBlockEntity.this, m.getRight()) && m.getRight().isCompatible(m.getLeft(), PipeBlockEntity.this, module));
+                return PipeBlockEntity.this.streamModules().allMatch(m -> module.isCompatible(s, index, PipeBlockEntity.this, m.getRight()) && m.getRight().isCompatible(m.getLeft(), m.getMiddle(), PipeBlockEntity.this, module));
             });
         }
 
@@ -76,7 +76,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
             var modules = PipeBlockEntity.this.streamModules().iterator();
             while (modules.hasNext()) {
                 var module = modules.next();
-                module.getRight().onContentsChanged(module.getLeft(), PipeBlockEntity.this, index);
+                module.getRight().onContentsChanged(module.getLeft(), module.getMiddle(), PipeBlockEntity.this, index);
             }
             PipeBlockEntity.this.setChanged();
         }
@@ -172,7 +172,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
             this.getItems().add(item);
         if (this.pressurizer != null) {
             try (var transaction = Transaction.openRoot()) {
-                this.pressurizer.pressurizeItem(item.getContent(), transaction);
+                this.pressurizer.pressurizeItem(item.getContent().count(), transaction);
                 transaction.commit();
             }
         }
@@ -208,7 +208,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
             var handler = this.getItemHandler(dir);
             if (handler == null)
                 continue;
-            if (!force && this.streamModules().anyMatch(m -> !m.getRight().canAcceptItem(m.getLeft(), this, resource, amount, dir, handler)))
+            if (!force && this.streamModules().anyMatch(m -> !m.getRight().canAcceptItem(m.getLeft(), m.getMiddle(), this, resource, amount, dir, handler)))
                 continue;
 
             // check how many items we can insert into the destination
@@ -221,7 +221,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
                 continue;
 
             // limit to the max amount that modules allow us to insert
-            var maxAmount = this.streamModules().mapToInt(m -> m.getRight().getMaxInsertionAmount(m.getLeft(), this, resource, handler)).min().orElse(Integer.MAX_VALUE);
+            var maxAmount = this.streamModules().mapToInt(m -> m.getRight().getMaxInsertionAmount(m.getLeft(), m.getMiddle(), this, resource, handler)).min().orElse(Integer.MAX_VALUE);
             if (maxAmount < toInsert)
                 toInsert = maxAmount;
 
@@ -255,7 +255,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
     }
 
     public float getItemSpeed(int stackSize) {
-        var speed = 0.05F + (float) this.streamModules().mapToDouble(m -> m.getRight().getItemSpeedIncrease(m.getLeft(), this)).sum();
+        var speed = 0.05F + (float) this.streamModules().mapToDouble(m -> m.getRight().getItemSpeedIncrease(m.getLeft(), m.getMiddle(), this)).sum();
         if (this.pressurizer != null) {
             try (var transaction = Transaction.openRoot()) {
                 speed += this.pressurizer.pressurizeItem(stackSize, transaction) ? 0.45F : 0;
@@ -265,12 +265,12 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
     }
 
     public boolean canWork() {
-        return this.streamModules().allMatch(m -> m.getRight().canPipeWork(m.getLeft(), this));
+        return this.streamModules().allMatch(m -> m.getRight().canPipeWork(m.getLeft(), m.getMiddle(), this));
     }
 
     public List<ItemStack> getAllCraftables() {
         return this.streamModules()
-            .flatMap(m -> m.getRight().getAllCraftables(m.getLeft(), this).stream())
+            .flatMap(m -> m.getRight().getAllCraftables(m.getLeft(), m.getMiddle(), this).stream())
             .collect(Collectors.toList());
     }
 
@@ -281,7 +281,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
             var module = modules.next();
             // make sure we don't factor in recursive dependencies like ingot -> block -> ingot etc.
             if (!dependencyChain.contains(module.getLeft())) {
-                var amount = module.getRight().getCraftableAmount(module.getLeft(), this, unavailableConsumer, resource, dependencyChain);
+                var amount = module.getRight().getCraftableAmount(module.getLeft(), module.getMiddle(), this, unavailableConsumer, resource, dependencyChain);
                 if (amount > 0)
                     total += amount;
             }
@@ -295,7 +295,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
         var crafted = 0;
         while (modules.hasNext()) {
             var module = modules.next();
-            var started = module.getRight().craft(module.getLeft(), this, destPipe, unavailableConsumer, resource, amount - crafted, dependencyChain);
+            var started = module.getRight().craft(module.getLeft(), module.getMiddle(), this, destPipe, unavailableConsumer, resource, amount - crafted, dependencyChain);
             crafted += started.getLeft();
             crafts.addAll(started.getRight());
             if (crafted >= amount)
@@ -330,7 +330,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
     }
 
     public boolean canNetworkSee(Direction direction, ResourceHandler<ItemResource> handler) {
-        return this.streamModules().allMatch(m -> m.getRight().canNetworkSee(m.getLeft(), this, direction, handler));
+        return this.streamModules().allMatch(m -> m.getRight().canNetworkSee(m.getLeft(), m.getMiddle(), this, direction, handler));
     }
 
     public Stream<Triple<ItemStack, Integer, IModule>> streamModules() {
@@ -358,18 +358,18 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
 
     public int getNextNode(List<BlockPos> nodes, int index) {
         return this.streamModules()
-            .map(m -> m.getRight().getCustomNextNode(m.getLeft(), this, nodes, index))
+            .map(m -> m.getRight().getCustomNextNode(m.getLeft(), m.getMiddle(), this, nodes, index))
             .filter(m -> m != null && m >= 0).findFirst().orElse(index);
     }
 
     public List<ItemFilter> getFilters(Direction direction) {
         return this.streamModules().map(p -> {
             if (direction != null) {
-                var dir = p.getRight().getDirectionSelector(p.getLeft(), this);
+                var dir = p.getRight().getDirectionSelector(p.getLeft(), p.getMiddle(), this);
                 if (dir != null && !dir.has(direction))
                     return null;
             }
-            return p.getRight().getItemFilter(p.getLeft(), this);
+            return p.getRight().getItemFilter(p.getLeft(), p.getMiddle(), this);
         }).filter(Objects::nonNull).collect(Collectors.toList());
     }
 
@@ -378,7 +378,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
         var modules = this.streamModules().iterator();
         while (modules.hasNext()) {
             var module = modules.next();
-            stored += module.getRight().store(module.getLeft(), this, resource, amount - stored, direction);
+            stored += module.getRight().store(module.getLeft(), module.getMiddle(), this, resource, amount - stored, direction);
         }
         var connectable = this.getPipeConnectable(direction);
         if (connectable != null) {
@@ -455,8 +455,8 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
             var modules = pipe.streamModules().iterator();
             while (modules.hasNext()) {
                 var module = modules.next();
-                module.getRight().tick(module.getLeft(), pipe);
-                prio += module.getRight().getPriority(module.getLeft(), pipe);
+                module.getRight().tick(module.getLeft(), module.getMiddle(), pipe);
+                prio += module.getRight().getPriority(module.getLeft(), module.getMiddle(), pipe);
             }
             if (prio != pipe.priority) {
                 pipe.priority = prio;

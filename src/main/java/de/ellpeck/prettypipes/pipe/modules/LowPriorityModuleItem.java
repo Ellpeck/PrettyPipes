@@ -17,17 +17,17 @@ public class LowPriorityModuleItem extends ModuleItem {
     }
 
     @Override
-    public int getPriority(ItemStack module, PipeBlockEntity tile) {
+    public int getPriority(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return this.priority;
     }
 
     @Override
-    public boolean isCompatible(ItemStack module, PipeBlockEntity tile, IModule other) {
+    public boolean isCompatible(ItemStack module, int moduleSlot, PipeBlockEntity tile, IModule other) {
         return !(other instanceof LowPriorityModuleItem) && !(other instanceof HighPriorityModuleItem);
     }
 
     @Override
-    public boolean hasContainer(ItemStack module, PipeBlockEntity tile) {
+    public boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return false;
     }
 }

@@ -29,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemUtil;
@@ -42,40 +43,39 @@ public class CraftingModuleItem extends ModuleItem {
     private final int speed;
 
     public CraftingModuleItem(String name, ModuleTier tier, Item.Properties properties) {
-        super(name, properties.component(Contents.TYPE, new Contents(new ItemStackHandler(tier.forTier(1, 4, 9)), new ItemStackHandler(tier.forTier(1, 2, 4)), false, InsertionType.ALL, false)));
+        super(name, properties.component(Contents.TYPE, new Contents(new ItemStacksResourceHandler(tier.forTier(1, 4, 9)), new ItemStacksResourceHandler(tier.forTier(1, 2, 4)), false, InsertionType.ALL, false)));
         this.speed = tier.forTier(20, 10, 5);
     }
 
     @Override
-    public boolean isCompatible(ItemStack module, PipeBlockEntity tile, IModule other) {
+    public boolean isCompatible(ItemStack module, int moduleSlot, PipeBlockEntity tile, IModule other) {
         return true;
     }
 
     @Override
-    public boolean hasContainer(ItemStack module, PipeBlockEntity tile) {
+    public boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return true;
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
         return new CraftingModuleContainer(Registry.craftingModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
     }
 
     @Override
-    public boolean canNetworkSee(ItemStack module, PipeBlockEntity tile, Direction direction, IItemHandler handler) {
+    public boolean canNetworkSee(ItemStack module, int moduleSlot, PipeBlockEntity tile, Direction direction, ResourceHandler<ItemResource> handler) {
         return false;
     }
 
     @Override
-    public boolean canAcceptItem(ItemStack module, PipeBlockEntity tile, ItemStack stack, Direction direction, IItemHandler destination) {
+    public boolean canAcceptItem(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemResource resource, Direction direction, ResourceHandler<ItemResource> destination) {
         return false;
     }
 
     @Override
-    public void tick(ItemStack module, PipeBlockEntity tile) {
+    public void tick(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         if (!tile.shouldWorkNow(this.speed) || !tile.canWork())
             return;
-        var slot = tile.getModuleSlot(module);
         var network = PipeNetwork.get(tile.getLevel());
         var foundMainCraft = false;
         var crafts = tile.getActiveCrafts().iterator();
@@ -86,7 +86,7 @@ public class CraftingModuleItem extends ModuleItem {
             if (!foundMainCraft) {
                 // process crafting ingredient requests
                 if (!craft.ingredientsToRequest.isEmpty()) {
-                    if (craft.moduleSlot == slot) {
+                    if (craft.moduleSlot == moduleSlot) {
                         network.startProfile("crafting_ingredients");
                         var ingredient = craft.ingredientsToRequest.getFirst();
                         var toRequest = ingredient.map(l -> l.stack, s -> s);
@@ -116,7 +116,7 @@ public class CraftingModuleItem extends ModuleItem {
                 } else if (!craft.travelingIngredients.isEmpty()) {
                     foundMainCraft = true;
                 } else if (!craft.resultFound) {
-                    if (craft.moduleSlot == slot) {
+                    if (craft.moduleSlot == moduleSlot) {
                         // check whether the crafting results have arrived in storage
                         if (craft.resultStackRemain.isEmpty()) {
                             // the result stack is empty from the start if this was a partial craft whose results shouldn't be delivered anywhere
@@ -142,7 +142,7 @@ public class CraftingModuleItem extends ModuleItem {
             }
 
             // pull requested crafting results from the network once they are stored
-            if (craft.resultFound && craft.moduleSlot == slot) {
+            if (craft.resultFound && craft.moduleSlot == moduleSlot) {
                 network.startProfile("pull_crafting_results");
                 var destPipe = network.getPipe(craft.resultDestPipe);
                 if (destPipe != null) {
@@ -163,7 +163,7 @@ public class CraftingModuleItem extends ModuleItem {
     }
 
     @Override
-    public List<ItemStack> getAllCraftables(ItemStack module, PipeBlockEntity tile) {
+    public List<ItemStack> getAllCraftables(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         List<ItemStack> ret = new ArrayList<>();
         var output = module.get(Contents.TYPE).output;
         for (var i = 0; i < output.getSlots(); i++) {
@@ -175,7 +175,7 @@ public class CraftingModuleItem extends ModuleItem {
     }
 
     @Override
-    public int getCraftableAmount(ItemStack module, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain) {
+    public int getCraftableAmount(ItemStack module, int moduleSlot, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain) {
         var network = PipeNetwork.get(tile.getLevel());
         network.startProfile("get_craftable_amount");
         var items = network.getOrderedNetworkItems(tile.getBlockPos());
@@ -197,9 +197,9 @@ public class CraftingModuleItem extends ModuleItem {
     }
 
     @Override
-    public Pair<ItemStack, Collection<ActiveCraft>> craft(ItemStack module, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain) {
+    public Pair<ItemStack, Collection<ActiveCraft>> craft(ItemStack module, int moduleSlot, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain) {
         // check if we can craft the required amount of items
-        var craftableAmount = this.getCraftableAmount(module, tile, unavailableConsumer, stack, dependencyChain);
+        var craftableAmount = this.getCraftableAmount(module, moduleSlot, tile, unavailableConsumer, stack, dependencyChain);
         if (craftableAmount <= 0)
             return Pair.of(stack, List.of());
 
@@ -207,7 +207,6 @@ public class CraftingModuleItem extends ModuleItem {
         network.startProfile("craft");
 
         var items = network.getOrderedNetworkItems(tile.getBlockPos());
-        var slot = tile.getModuleSlot(module);
         var contents = module.get(Contents.TYPE);
 
         var equalityTypes = ItemFilter.getEqualityTypes(tile);
@@ -247,7 +246,7 @@ public class CraftingModuleItem extends ModuleItem {
             }
             var crafted = contents.insertionType != InsertionType.ALL ? resultAmount : resultAmount * toCraft;
             // items we started craft dependencies for are ones that will be sent to us (so we're waiting for them immediately!)
-            var activeCraft = new ActiveCraft(tile.getBlockPos(), slot, toRequest, new ArrayList<>(), destPipe, stack.copyWithCount(Math.min(crafted, leftOfRequest)));
+            var activeCraft = new ActiveCraft(tile.getBlockPos(), moduleSlot, toRequest, new ArrayList<>(), destPipe, stack.copyWithCount(Math.min(crafted, leftOfRequest)));
             tile.getActiveCrafts().add(activeCraft);
             allCrafts.add(activeCraft);
             leftOfRequest -= crafted;
@@ -260,13 +259,12 @@ public class CraftingModuleItem extends ModuleItem {
     }
 
     @Override
-    public ItemStack store(ItemStack module, PipeBlockEntity tile, ItemStack stack, Direction direction) {
-        var slot = tile.getModuleSlot(module);
+    public ItemStack store(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemStack stack, Direction direction) {
         var contents = module.get(Contents.TYPE);
         var equalityTypes = ItemFilter.getEqualityTypes(tile);
         var allCrafts = tile.getActiveCrafts();
         var provider = tile.level().registryAccess();
-        for (var craft : allCrafts.stream().filter(c -> c.moduleSlot == slot && !c.getTravelingIngredient(provider, stack, equalityTypes).isEmpty()).toList()) {
+        for (var craft : allCrafts.stream().filter(c -> c.moduleSlot == moduleSlot && !c.getTravelingIngredient(provider, stack, equalityTypes).isEmpty()).toList()) {
             // TODO currently, we always shrink by the size of stack, even if the container can't actually accept the entire stack
             //  some containers' getAvailableDestination method returns an incorrect value (because it's a heuristic), so parts of this stack might be sent back,
             //  in which case we have to add it back to the collection of items we need to request (as an item stack since we won't have the lock anymore)

@@ -21,6 +21,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +30,7 @@ import java.util.function.Supplier;
 
 public class ItemFilter {
 
-    public final ItemStackHandler content;
+    public final ItemStacksResourceHandler content;
 
     public boolean isWhitelist;
     public boolean canPopulateFromInventories;
@@ -40,9 +42,9 @@ public class ItemFilter {
     private boolean modified;
 
     public ItemFilter(int size, ItemStack stack, PipeBlockEntity pipe) {
-        this.content = new ItemStackHandler(size) {
+        this.content = new ItemStacksResourceHandler(size) {
             @Override
-            protected void onContentsChanged(int slot) {
+            protected void onContentsChanged(int index, ItemStack previousContents) {
                 ItemFilter.this.modified = true;
             }
         };
@@ -53,7 +55,7 @@ public class ItemFilter {
 
     public List<Slot> getSlots(int x, int y) {
         List<Slot> slots = new ArrayList<>();
-        for (var i = 0; i < this.content.getSlots(); i++)
+        for (var i = 0; i < this.content.size(); i++)
             slots.add(new FilterSlot(this.content, i, x + i % 9 * 18, y + i / 9 * 18, true));
         return slots;
     }
@@ -109,14 +111,14 @@ public class ItemFilter {
         }
     }
 
-    public boolean isAllowed(ItemStack stack, Direction direction) {
-        return this.isFiltered(stack, direction) == this.isWhitelist;
+    public boolean isAllowed(ItemResource resource, Direction direction) {
+        return this.isFiltered(resource, direction) == this.isWhitelist;
     }
 
-    private boolean isFiltered(ItemStack stack, Direction direction) {
+    private boolean isFiltered(ItemResource resource, Direction direction) {
         var types = ItemFilter.getEqualityTypes(this.pipe);
         // also check if any filter increase modules have the item we need
-        for (ItemFilter handler : this.pipe.getFilters(direction)) {
+        for (var handler : this.pipe.getFilters(direction)) {
             for (var i = 0; i < handler.content.getSlots(); i++) {
                 var filter = handler.content.getStackInSlot(i);
                 if (filter.isEmpty())

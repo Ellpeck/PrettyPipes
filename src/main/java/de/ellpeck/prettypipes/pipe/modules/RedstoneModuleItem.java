@@ -13,17 +13,17 @@ public class RedstoneModuleItem extends ModuleItem {
     }
 
     @Override
-    public boolean canPipeWork(ItemStack module, PipeBlockEntity tile) {
+    public boolean canPipeWork(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return !tile.getLevel().hasNeighborSignal(tile.getBlockPos());
     }
 
     @Override
-    public boolean isCompatible(ItemStack module, PipeBlockEntity tile, IModule other) {
+    public boolean isCompatible(ItemStack module, int moduleSlot, PipeBlockEntity tile, IModule other) {
         return other != this;
     }
 
     @Override
-    public boolean hasContainer(ItemStack module, PipeBlockEntity tile) {
+    public boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return false;
     }
 

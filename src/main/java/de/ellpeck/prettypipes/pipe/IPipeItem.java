@@ -47,8 +47,6 @@ public interface IPipeItem extends ValueIOSerializable {
 
     BlockPos getDestInventory();
 
-    int getItemsOnTheWay(BlockPos goalInv);
-
     RenderState extractRenderState(BlockEntityRendererProvider.Context ctx, PipeBlockEntity blockEntity, float partialTicks, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress);
 
     void render(PipeRenderer.State pipeState, RenderState state, Random random, PoseStack matrixStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera);

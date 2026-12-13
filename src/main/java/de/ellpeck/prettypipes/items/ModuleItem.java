@@ -18,6 +18,8 @@ import net.minecraft.world.item.component.TooltipDisplay;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.Collection;
@@ -42,85 +44,84 @@ public abstract class ModuleItem extends Item implements IModule {
     }
 
     @Override
-    public void onContentsChanged(ItemStack module, PipeBlockEntity tile, int slot) {
-        var selector = this.getDirectionSelector(module, tile);
+    public void onContentsChanged(ItemStack module, int moduleSlot, PipeBlockEntity tile, int slot) {
+        var selector = this.getDirectionSelector(module, moduleSlot, tile);
         if (selector != null)
             selector.onPipeModulesChanged();
     }
 
     @Override
-    public void tick(ItemStack module, PipeBlockEntity tile) {
+    public void tick(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
 
     }
 
     @Override
-    public boolean canNetworkSee(ItemStack module, PipeBlockEntity tile, Direction direction, IItemHandler handler) {
+    public boolean canNetworkSee(ItemStack module, int moduleSlot, PipeBlockEntity tile, Direction direction, ResourceHandler<ItemResource> handler) {
         return true;
     }
 
     @Override
-    public boolean canAcceptItem(ItemStack module, PipeBlockEntity tile, ItemStack stack, Direction direction, IItemHandler destination) {
+    public boolean canAcceptItem(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemResource resource, int amount, Direction direction, ResourceHandler<ItemResource> destination) {
         return true;
     }
 
     @Override
-    public int getMaxInsertionAmount(ItemStack module, PipeBlockEntity tile, ItemStack stack, IItemHandler destination) {
+    public int getMaxInsertionAmount(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemResource resource, ResourceHandler<ItemResource> destination) {
         return Integer.MAX_VALUE;
     }
 
     @Override
-    public int getPriority(ItemStack module, PipeBlockEntity tile) {
+    public int getPriority(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return 0;
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
         return null;
     }
 
     @Override
-    public float getItemSpeedIncrease(ItemStack module, PipeBlockEntity tile) {
+    public float getItemSpeedIncrease(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return 0;
     }
 
     @Override
-    public boolean canPipeWork(ItemStack module, PipeBlockEntity tile) {
+    public boolean canPipeWork(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return true;
     }
 
     @Override
-    public List<ItemStack> getAllCraftables(ItemStack module, PipeBlockEntity tile) {
+    public List<ItemStack> getAllCraftables(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return Collections.emptyList();
     }
 
     @Override
-    public int getCraftableAmount(ItemStack module, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain) {
+    public int getCraftableAmount(ItemStack module, int moduleSlot, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain) {
         return 0;
     }
 
     @Override
-    public Pair<ItemStack, Collection<ActiveCraft>> craft(ItemStack module, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain) {
-        return Pair.of(stack, List.of());
+    public Pair<Integer, Collection<ActiveCraft>> craft(ItemStack module, int moduleSlot, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain) {
+        return Pair.of(0, List.of());
     }
 
     @Override
-    public Integer getCustomNextNode(ItemStack module, PipeBlockEntity tile, List<BlockPos> nodes, int index) {
+    public Integer getCustomNextNode(ItemStack module, int moduleSlot, PipeBlockEntity tile, List<BlockPos> nodes, int index) {
         return null;
     }
 
     @Override
-    public ItemFilter getItemFilter(ItemStack module, PipeBlockEntity tile) {
+    public ItemFilter getItemFilter(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return null;
     }
 
     @Override
-    public DirectionSelector getDirectionSelector(ItemStack module, PipeBlockEntity tile) {
+    public DirectionSelector getDirectionSelector(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return null;
     }
 
     @Override
-    public ItemStack store(ItemStack module, PipeBlockEntity tile, ItemStack stack, Direction direction) {
-        return stack;
+    public int store(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemResource resource, int amount, Direction direction) {
+        return 0;
     }
-
 }

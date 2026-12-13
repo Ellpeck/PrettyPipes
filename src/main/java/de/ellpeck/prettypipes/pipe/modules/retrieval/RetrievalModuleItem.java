@@ -15,6 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.Arrays;
 
@@ -34,7 +36,7 @@ public class RetrievalModuleItem extends ModuleItem {
     }
 
     @Override
-    public void tick(ItemStack module, PipeBlockEntity tile) {
+    public void tick(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         if (!tile.shouldWorkNow(this.speed) || !tile.canWork())
             return;
         var directions = this.getDirectionSelector(module, tile).directions();
@@ -42,18 +44,17 @@ public class RetrievalModuleItem extends ModuleItem {
         var equalityTypes = ItemFilter.getEqualityTypes(tile);
         // loop through filters to see which items to pull
         Arrays.stream(directions).flatMap(d -> tile.getFilters(d).stream()).distinct().forEach(f -> {
-            for (var i = 0; i < f.content.getSlots(); i++) {
-                var filtered = f.content.getStackInSlot(i);
+            for (var i = 0; i < f.content.size(); i++) {
+                var filtered = f.content.getResource(i);
                 if (filtered.isEmpty())
                     continue;
-                var copy = filtered.copy();
-                copy.setCount(this.maxExtraction);
-                var dest = tile.getAvailableDestination(directions, copy, true, this.preventOversending);
+                var dest = tile.getAvailableDestination(directions, filtered, this.maxExtraction, true, this.preventOversending);
                 if (dest == null)
                     continue;
-                var remain = dest.getRight().copy();
+                // TODO this seems like a bug, maybe where #235 is coming from: we create a variable called "remain" even though getAvailableDestination returns the amount *inserted*, not *remaining*
+                var remain = dest.getRight();
                 // are we already waiting for crafting results? If so, don't request those again
-                remain.shrink(network.getCurrentlyCraftingAmount(tile.getBlockPos(), copy, true, equalityTypes));
+                remain -= network.getCurrentlyCraftingAmount(tile.getBlockPos(), copy, true, equalityTypes);
                 if (network.requestItem(tile.getBlockPos(), dest.getLeft(), remain, equalityTypes).isEmpty())
                     break;
             }
@@ -61,32 +62,32 @@ public class RetrievalModuleItem extends ModuleItem {
     }
 
     @Override
-    public boolean canNetworkSee(ItemStack module, PipeBlockEntity tile, Direction direction, IItemHandler handler) {
-        return !this.getDirectionSelector(module, tile).has(direction);
+    public boolean canNetworkSee(ItemStack module, int moduleSlot, PipeBlockEntity tile, Direction direction, ResourceHandler<ItemResource> handler) {
+        return !this.getDirectionSelector(module, moduleSlot, tile).has(direction);
     }
 
     @Override
-    public boolean canAcceptItem(ItemStack module, PipeBlockEntity tile, ItemStack stack, Direction direction, IItemHandler destination) {
-        return !this.getDirectionSelector(module, tile).has(direction);
+    public boolean canAcceptItem(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemResource resource, int amount, Direction direction, ResourceHandler<ItemResource> destination) {
+        return !this.getDirectionSelector(module, moduleSlot, tile).has(direction);
     }
 
     @Override
-    public boolean isCompatible(ItemStack module, PipeBlockEntity tile, IModule other) {
+    public boolean isCompatible(ItemStack module, int moduleSlot, PipeBlockEntity tile, IModule other) {
         return !(other instanceof RetrievalModuleItem);
     }
 
     @Override
-    public boolean hasContainer(ItemStack module, PipeBlockEntity tile) {
+    public boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return true;
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
+    public AbstractPipeContainer<?> getContainer(ItemStack modul, int moduleSlote, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
         return new RetrievalModuleContainer(Registry.retrievalModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
     }
 
     @Override
-    public ItemFilter getItemFilter(ItemStack module, PipeBlockEntity tile) {
+    public ItemFilter getItemFilter(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         var filter = new ItemFilter(this.filterSlots, module, tile);
         filter.canModifyWhitelist = false;
         filter.isWhitelist = true;
@@ -94,7 +95,7 @@ public class RetrievalModuleItem extends ModuleItem {
     }
 
     @Override
-    public DirectionSelector getDirectionSelector(ItemStack module, PipeBlockEntity tile) {
+    public DirectionSelector getDirectionSelector(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return new DirectionSelector(module, tile);
     }
 
