@@ -189,12 +189,12 @@ public final class Registry {
 
         event.register(Registries.CREATIVE_MODE_TAB, h -> {
             h.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, "tab"), CreativeModeTab.builder()
-                    .title(Component.translatable("item_group." + PrettyPipes.ID + ".tab"))
-                    .icon(() -> new ItemStack(Registry.wrenchItem))
-                    .displayItems((_, output) -> BuiltInRegistries.ITEM.entrySet().stream()
-                            .filter(b -> b.getKey().identifier().getNamespace().equals(PrettyPipes.ID))
-                            .sorted(Comparator.comparing(b -> b.getValue().getClass().getSimpleName()))
-                            .forEach(b -> output.accept(b.getValue()))).build()
+                .title(Component.translatable("item_group." + PrettyPipes.ID + ".tab"))
+                .icon(() -> new ItemStack(Registry.wrenchItem))
+                .displayItems((_, output) -> BuiltInRegistries.ITEM.entrySet().stream()
+                    .filter(b -> b.getKey().identifier().getNamespace().equals(PrettyPipes.ID))
+                    .sorted(Comparator.comparing(b -> b.getValue().getClass().getSimpleName()))
+                    .forEach(b -> output.accept(b.getValue()))).build()
             );
         });
 
@@ -219,7 +219,7 @@ public final class Registry {
         event.registerBlockEntity(Registry.pipeConnectableCapability, Registry.itemTerminalBlockEntity, (e, d) -> e);
         event.registerBlockEntity(Registry.pipeConnectableCapability, Registry.craftingTerminalBlockEntity, (e, d) -> e);
 
-        event.registerBlockEntity(Capabilities.Energy.BLOCK, Registry.pressurizerBlockEntity, (e, d) -> e.storage);
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, Registry.pressurizerBlockEntity, (e, d) -> e.limitedEnergy);
     }
 
     @SubscribeEvent

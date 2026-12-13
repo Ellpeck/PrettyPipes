@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.energy.LimitingEnergyHandler;
 import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
@@ -31,7 +32,8 @@ import javax.annotation.Nullable;
 
 public class PressurizerBlockEntity extends BlockEntity implements MenuProvider, IPipeConnectable {
 
-    public final SimpleEnergyHandler storage = new SimpleEnergyHandler(256000, 512) {
+    public final LimitingEnergyHandler limitedEnergy = new LimitingEnergyHandler(() -> this.energy, 512, 0);
+    private final SimpleEnergyHandler energy = new SimpleEnergyHandler(256000) {
         @Override
         protected void onEnergyChanged(int previousAmount) {
             PressurizerBlockEntity.this.setChanged();
@@ -45,7 +47,7 @@ public class PressurizerBlockEntity extends BlockEntity implements MenuProvider,
 
     public boolean pressurizeItem(ItemStack stack, TransactionContext transaction) {
         var amount = 100 * stack.getCount();
-        return this.storage.extract(amount, transaction) >= amount;
+        return this.energy.extract(amount, transaction) >= amount;
     }
 
     public float getEnergyPercentage() {
@@ -53,11 +55,11 @@ public class PressurizerBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     public int getEnergy() {
-        return this.storage.getAmountAsInt();
+        return this.energy.getAmountAsInt();
     }
 
     public int getMaxEnergy() {
-        return this.storage.getCapacityAsInt();
+        return this.energy.getCapacityAsInt();
     }
 
     @Override
@@ -69,7 +71,7 @@ public class PressurizerBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        this.storage.set(input.getIntOr("energy", 0));
+        this.energy.set(input.getIntOr("energy", 0));
     }
 
     @Override
@@ -121,6 +123,5 @@ public class PressurizerBlockEntity extends BlockEntity implements MenuProvider,
             Utility.sendBlockEntityToClients(pressurizer);
         }
     }
-
 
 }
