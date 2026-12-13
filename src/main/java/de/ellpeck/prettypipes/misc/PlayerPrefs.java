@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.file.Files;
 
 public class PlayerPrefs {
 
@@ -21,12 +22,10 @@ public class PlayerPrefs {
 
     public void save() {
         var file = PlayerPrefs.getFile();
-        if (file.exists())
-            file.delete();
-        try (var writer = new FileWriter(file)) {
+        try (var writer = new FileWriter(file, false)) {
             PlayerPrefs.GSON.toJson(this, writer);
         } catch (IOException e) {
-            e.printStackTrace();
+            PrettyPipes.LOGGER.warn("Failed to save player prefs", e);
         }
     }
 
@@ -38,7 +37,7 @@ public class PlayerPrefs {
                     PlayerPrefs.instance = PlayerPrefs.GSON.fromJson(reader, PlayerPrefs.class);
                     return PlayerPrefs.instance;
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    PrettyPipes.LOGGER.warn("Failed to load player prefs", e);
                 }
             }
             PlayerPrefs.instance = new PlayerPrefs();
