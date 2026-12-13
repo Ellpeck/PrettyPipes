@@ -77,7 +77,7 @@ public final class Utility {
             if (slotIndex >= inventoryStart) {
                 // shift into this container here
                 // mergeItemStack with the slots that newStack should go into
-                // return an empty resource if mergeItemStack fails
+                // return an empty stack if mergeItemStack fails
                 var slots = predicate.apply(newStack);
                 if (slots != null) {
                     if (!merge.mergeItemStack(newStack, slots.getLeft(), slots.getRight(), false))

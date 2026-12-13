@@ -47,7 +47,7 @@ public class ActiveCraft implements ValueIOSerializable {
         output.putInt("module_slot", this.moduleSlot);
         var request = output.childrenList("ingredients_to_request");
         for (var ing : this.ingredientsToRequest)
-            ing.ifLeft(l -> l.serialize(request.addChild().child("lock"))).ifRight(r -> request.addChild().store("resource", ItemStack.CODEC, r));
+            ing.ifLeft(l -> l.serialize(request.addChild().child("lock"))).ifRight(r -> request.addChild().store("stack", ItemStack.CODEC, r));
         var traveling = output.list("traveling_ingredients", ItemStack.CODEC);
         for (var ing : this.travelingIngredients)
             traveling.add(ing);
@@ -64,7 +64,7 @@ public class ActiveCraft implements ValueIOSerializable {
         this.moduleSlot = input.getIntOr("module_slot", 0);
         this.ingredientsToRequest = input.childrenListOrEmpty("ingredients_to_request").stream().map(t -> t.keySet().contains("lock") ?
             Either.<NetworkLock, ItemStack>left(new NetworkLock(t.child("lock").orElseThrow())) :
-            Either.<NetworkLock, ItemStack>right(t.read("resource", ItemStack.CODEC).orElse(ItemStack.EMPTY))
+            Either.<NetworkLock, ItemStack>right(t.read("stack", ItemStack.CODEC).orElse(ItemStack.EMPTY))
         ).toList();
         this.travelingIngredients = input.listOrEmpty("traveling_ingredients", ItemStack.CODEC).stream().toList();
         this.resultDestPipe = BlockPos.of(input.getLongOr("result_dest_pipe", 0));
