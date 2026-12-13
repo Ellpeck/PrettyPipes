@@ -13,8 +13,6 @@ import de.ellpeck.prettypipes.terminal.containers.CraftingTerminalContainer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerLevel;
@@ -82,7 +80,7 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
                     var network = this.networkItems.get(new EquatableItemStack(this.level.registryAccess(), stack, ItemEquality.NBT));
                     if (network != null) {
                         amount = network.getLocations().stream()
-                            .mapToInt(l -> l.getItemAmount(this.level, stack, ItemEquality.NBT))
+                            .mapToInt(l -> l.getContainedAmount(this.level, stack, ItemEquality.NBT))
                             .sum();
                     }
                     // check craftables
@@ -235,7 +233,7 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
             // total amount of available items of this type
             var available = 0;
             for (var location : locationsFunction.apply(stack)) {
-                var amount = location.getItemAmount(tile.getLevel(), stack.stack(), equalityTypes);
+                var amount = location.getContainedAmount(tile.getLevel(), stack.stack(), equalityTypes);
                 if (amount <= 0)
                     continue;
                 amount -= network.getLockedAmount(location.getPos(), stack.stack(), null, equalityTypes);

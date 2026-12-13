@@ -54,7 +54,7 @@ public class PipeFrameEntity extends ItemFrame implements IEntityWithComplexSpaw
                 var stack = this.getItem();
                 if (!stack.isEmpty()) {
                     var items = network.getOrderedNetworkItems(node);
-                    var amount = items.stream().mapToInt(i -> i.getItemAmount(this.level(), stack)).sum();
+                    var amount = items.stream().mapToInt(i -> i.getContainedAmount(this.level(), stack)).sum();
                     this.entityData.set(PipeFrameEntity.AMOUNT, amount);
                     return;
                 }

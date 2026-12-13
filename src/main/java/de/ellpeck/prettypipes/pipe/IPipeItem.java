@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemStack;
@@ -18,7 +19,11 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.common.util.ValueIOSerializable;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.resource.RegisteredResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 import org.jgrapht.GraphPath;
 import org.jspecify.annotations.Nullable;
 
@@ -28,18 +33,22 @@ import java.util.Map;
 import java.util.Random;
 import java.util.function.BiFunction;
 
-public interface IPipeItem extends ValueIOSerializable {
+public interface IPipeItem<R extends Resource> extends ValueIOSerializable {
 
-    Map<Identifier, BiFunction<Identifier, ValueInput, IPipeItem>> TYPES = new HashMap<>(
+    Map<Identifier, BiFunction<Identifier, ValueInput, IPipeItem<?>>> TYPES = new HashMap<>(
         Collections.singletonMap(PipeItem.TYPE, PipeItem::new));
 
-    ItemStack getContent();
+    boolean canInteractWith(BlockCapability<? extends ResourceHandler<?>, Direction> capability);
+
+    R getContent();
+
+    int getAmount();
 
     void setDestination(BlockPos startInventory, BlockPos destInventory, GraphPath<BlockPos, NetworkEdge> path);
 
     void updateInPipe(PipeBlockEntity currPipe);
 
-    void drop(Level world, ItemStack stack);
+    void drop(Level world, R resource, int amount);
 
     BlockPos getDestPipe();
 
@@ -47,16 +56,14 @@ public interface IPipeItem extends ValueIOSerializable {
 
     BlockPos getDestInventory();
 
-    int getItemsOnTheWay(BlockPos goalInv);
-
     RenderState extractRenderState(BlockEntityRendererProvider.Context ctx, PipeBlockEntity blockEntity, float partialTicks, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress);
 
     void render(PipeRenderer.State pipeState, RenderState state, Random random, PoseStack matrixStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera);
 
-    static IPipeItem load(ValueInput input) {
+    static <R extends Resource> IPipeItem<R> load(ValueInput input) {
         var type = Identifier.parse(input.getStringOr("type", null));
         var func = IPipeItem.TYPES.get(type);
-        return func != null ? func.apply(type, input) : null;
+        return func != null ? (IPipeItem<R>) func.apply(type, input) : null;
     }
 
     class RenderState {

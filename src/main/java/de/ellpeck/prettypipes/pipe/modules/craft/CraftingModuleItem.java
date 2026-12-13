@@ -126,7 +126,7 @@ public class CraftingModuleItem extends ModuleItem {
                             network.startProfile("check_crafting_results");
                             var remain = craft.resultStackRemain.copy();
                             for (var item : items) {
-                                remain.shrink(item.getItemAmount(tile.getLevel(), remain, equalityTypes) - network.getLockedAmount(item.getPos(), remain, null, equalityTypes));
+                                remain.shrink(item.getContainedAmount(tile.getLevel(), remain, equalityTypes) - network.getLockedAmount(item.getPos(), remain, null, equalityTypes));
                                 if (remain.isEmpty())
                                     break;
                             }

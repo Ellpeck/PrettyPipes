@@ -43,6 +43,9 @@ import net.neoforged.neoforge.common.util.Lazy;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -87,7 +90,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
 
     private final Lazy<Integer> workRandomizer = Lazy.of(() -> this.level.getRandom().nextInt(200));
 
-    private List<IPipeItem> itemCache;
+    private List<IPipeItem<?>> itemCache;
     private List<ActiveCraft> activeCraftCache;
     private int lastItemAmount;
     private int priority;
@@ -151,7 +154,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
             items.add(IPipeItem.load(item));
     }
 
-    public List<IPipeItem> getItems() {
+    public List<IPipeItem<?>> getItems() {
         if (this.itemCache == null)
             this.itemCache = PipeNetwork.get(this.level).getItemsInPipe(this.worldPosition);
         return this.itemCache;
@@ -179,8 +182,8 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
         return this.getBlockState().getValue(PipeBlock.DIRECTIONS.get(dir)).isConnected();
     }
 
-    public Pair<BlockPos, ItemStack> getAvailableDestinationOrConnectable(ItemStack stack, boolean force, boolean preventOversending) {
-        var dest = this.getAvailableDestination(Direction.values(), stack, force, preventOversending);
+    public <R extends Resource> Pair<BlockPos, Integer> getAvailableDestinationOrConnectable(R resource, int amount, boolean force, boolean preventOversending, BlockCapability<ResourceHandler<R>, Direction> capability) {
+        var dest = this.getAvailableDestination(Direction.values(), resource, amount, force, preventOversending, capability);
         if (dest != null)
             return dest;
         // if there's no available destination, try inserting into terminals etc.
@@ -188,96 +191,60 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
             var connectable = this.getPipeConnectable(dir);
             if (connectable == null)
                 continue;
-            var connectableRemain = connectable.insertItem(this.worldPosition, dir, stack, true);
-            if (connectableRemain.getCount() != stack.getCount()) {
-                var inserted = stack.copy();
-                inserted.shrink(connectableRemain.getCount());
-                return Pair.of(this.worldPosition.relative(dir), inserted);
+            int inserted;
+            try (var transaction = Transaction.openRoot()) {
+                inserted = connectable.insertItem(this.worldPosition, dir, resource, amount, transaction, capability);
             }
+            if (inserted > 0)
+                return Pair.of(this.worldPosition.relative(dir), inserted);
         }
         return null;
     }
 
-    public Pair<BlockPos, ItemStack> getAvailableDestination(Direction[] directions, ItemStack stack, boolean force, boolean preventOversending) {
+    public <R extends Resource> Pair<BlockPos, Integer> getAvailableDestination(Direction[] directions, R resource, int amount, boolean force, boolean preventOversending, BlockCapability<ResourceHandler<R>, Direction> capability) {
         if (!this.canWork())
             return null;
         for (var dir : directions) {
-            var handler = this.getItemHandler(dir);
+            var handler = this.getNeighborCap(dir, capability);
             if (handler == null)
                 continue;
-            if (!force && this.streamModules().anyMatch(m -> !m.getRight().canAcceptItem(m.getLeft(), this, stack, dir, handler)))
+            if (!force && this.streamModules().anyMatch(m -> !m.getRight().canAcceptItem(m.getLeft(), this, resource, amount, dir, handler)))
                 continue;
 
-            var startSlot = 0;
-            var slotAmount = handler.getSlots();
-            // the 0th slot of a storage drawer is a "catch-all" for any items that can be inserted into the drawer, and all
-            // subsequent slots are the actual slots for the items. this causes a problem because the drawer will seem to have
-            // space for more items that it actually does, so we restrict to only inspecting the 0th slot here.
-            // see https://github.com/Ellpeck/PrettyPipes/issues/131#issuecomment-1288653623 and Discord convo with Quinteger
-            if (handler.getClass().getName().equals("com.jaquadro.minecraft.storagedrawers.capabilities.DrawerItemHandler"))
-                slotAmount = 1;
-
-            // check how many items from the stack we can insert into this destination in total
-            var remain = stack;
-            for (var i = startSlot; i < slotAmount; i++) {
-                remain = handler.insertItem(i, remain, true);
-                if (remain.isEmpty())
-                    break;
+            // check how many items we can insert into the destination
+            int toInsert;
+            try (var transaction = Transaction.openRoot()) {
+                toInsert = handler.insert(resource, amount, transaction);
             }
-            // did we insert anything?
-            if (remain.getCount() == stack.getCount())
+            // are we able to insert anything?
+            if (toInsert <= 0)
                 continue;
 
-            var toInsert = stack.copy();
-            toInsert.shrink(remain.getCount());
             // limit to the max amount that modules allow us to insert
-            var maxAmount = this.streamModules().mapToInt(m -> m.getRight().getMaxInsertionAmount(m.getLeft(), this, stack, handler)).min().orElse(Integer.MAX_VALUE);
-            if (maxAmount < toInsert.getCount())
-                toInsert.setCount(maxAmount);
+            var maxAmount = this.streamModules().mapToInt(m -> m.getRight().getMaxInsertionAmount(m.getLeft(), this, resource, handler)).min().orElse(Integer.MAX_VALUE);
+            if (maxAmount < toInsert)
+                toInsert = maxAmount;
+
             var offset = this.worldPosition.relative(dir);
             if (preventOversending || maxAmount < Integer.MAX_VALUE) {
                 var network = PipeNetwork.get(this.level);
                 // these are the items that are currently in the pipes, going to this inventory
-                var onTheWay = network.getItemsOnTheWay(offset, null);
-                if (onTheWay > 0) {
-                    if (maxAmount < Integer.MAX_VALUE) {
-                        // these are the items on the way, limited to items of the same type as stack
-                        var onTheWaySame = network.getItemsOnTheWay(offset, stack);
-                        // check if any modules are limiting us
-                        if (toInsert.getCount() + onTheWaySame > maxAmount)
-                            toInsert.setCount(maxAmount - onTheWaySame);
+                var onTheWay = network.getPipeItemsOnTheWay(offset, capability).map(i -> Pair.of(i.getContent(), i.getAmount())).toList();
+                if (!onTheWay.isEmpty()) {
+                    // if there are items on the way, try inserting all of them into the container and then check again how many more items of our type can fit
+                    int spaceRemaining;
+                    try (var transaction = Transaction.openRoot()) {
+                        for (var item : onTheWay)
+                            handler.insert(item.getLeft(), item.getRight(), transaction);
+                        spaceRemaining = handler.insert(resource, toInsert, transaction);
                     }
-                    // totalSpace will be the amount of items that fit into the attached container
-                    var totalSpace = 0;
-                    var copy = stack.copy();
-                    for (var i = startSlot; i < slotAmount; i++) {
-                        var maxStackSize = copy.getMaxStackSize();
-                        // if the container can store more than 64 items in this slot, then it's likely
-                        // a barrel or similar, meaning that the slot limit matters more than the max stack size
-                        var limit = handler.getSlotLimit(i);
-                        // a quick and dirty hack for Functional Storage. given a drawer with a void upgrade,
-                        // it adds a separate slot at the end that returns MAX_VALUE from a call to getSlotLimit().
-                        // this hack avoids a possible integer overflow when modifying totalSpace below.
-                        if (limit == Integer.MAX_VALUE) {
-                            totalSpace = limit;
-                            break;
-                        }
-                        if (limit > 64)
-                            maxStackSize = limit;
-                        copy.setCount(maxStackSize);
-                        // this is an inaccurate check since it ignores the fact that some slots might
-                        // have space for items of other types, but it'll be good enough for us
-                        var left = handler.insertItem(i, copy, true);
-                        totalSpace += maxStackSize - left.getCount();
-                    }
-                    // if the items on the way plus the items we're trying to move are too much, reduce
-                    if (onTheWay + toInsert.getCount() > totalSpace)
-                        toInsert.setCount(totalSpace - onTheWay);
+                    if (spaceRemaining < toInsert)
+                        toInsert = spaceRemaining;
                 }
             }
 
             // we return the item that can actually be inserted, NOT the remainder!
-            if (!toInsert.isEmpty())
+            if (toInsert > 0)
                 return Pair.of(offset, toInsert);
         }
         return null;
@@ -291,7 +258,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
         var speed = 0.05F + (float) this.streamModules().mapToDouble(m -> m.getRight().getItemSpeedIncrease(m.getLeft(), this)).sum();
         if (this.pressurizer != null) {
             try (var transaction = Transaction.openRoot()) {
-                speed += this.pressurizer.pressurizeItem(stack, transaction) ? 0.45F : 0;
+                speed += this.pressurizer.pressurizeItem(stack.count(), transaction) ? 0.45F : 0;
             }
         }
         return speed;
@@ -336,12 +303,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
         return Pair.of(stack, crafts);
     }
 
-    public IItemHandler getItemHandler(Direction dir) {
-        var neighbor = this.getNeighborCap(dir, Capabilities.Item.BLOCK);
-        return neighbor != null ? IItemHandler.of(neighbor) : null;
-    }
-
-    public <T> T getNeighborCap(Direction dir, BlockCapability<T, Direction> cap) {
+    public <R extends Resource> ResourceHandler<R> getNeighborCap(Direction dir, BlockCapability<ResourceHandler<R>, Direction> cap) {
         if (!this.isConnected(dir))
             return null;
         return this.level.getCapability(cap, this.worldPosition.relative(dir), null, null, dir.getOpposite());
@@ -353,7 +315,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
 
     public boolean canHaveModules() {
         for (var dir : Direction.values()) {
-            if (this.getItemHandler(dir) != null)
+            if (this.getNeighborCap(dir, Capabilities.Item.BLOCK) != null)
                 return true;
             var connectable = this.getPipeConnectable(dir);
             if (connectable != null && connectable.allowsModules(this.worldPosition, dir))

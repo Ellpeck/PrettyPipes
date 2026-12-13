@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -32,6 +33,10 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.capabilities.BlockCapability;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jgrapht.GraphPath;
 import org.jspecify.annotations.Nullable;
 
@@ -40,7 +45,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
 
-public class PipeItem implements IPipeItem {
+public class PipeItem implements IPipeItem<ItemResource> {
 
     public static final Identifier TYPE = Identifier.fromNamespaceAndPath(PrettyPipes.ID, "pipe_item");
 
@@ -79,8 +84,18 @@ public class PipeItem implements IPipeItem {
     }
 
     @Override
-    public ItemStack getContent() {
-        return this.stack;
+    public boolean canInteractWith(BlockCapability<ResourceHandler<ItemResource>, Direction> capability) {
+        return capability == Capabilities.Item.BLOCK;
+    }
+
+    @Override
+    public ItemResource getContent() {
+        return ItemResource.of(this.stack);
+    }
+
+    @Override
+    public int getAmount() {
+        return this.stack.count();
     }
 
     @Override
@@ -195,16 +210,16 @@ public class PipeItem implements IPipeItem {
             // second time: we arrived at our input chest, it is full, so we try to find a different goal location
             var remain = network.routeItem(currPipe.getBlockPos(), this.destInventory, this.stack, (stack, speed) -> this, false);
             if (!remain.isEmpty())
-                this.drop(currPipe.getLevel(), remain.copy());
+                this.drop(currPipe.getLevel(), ItemResource.of(remain), remain.count());
         } else {
             // if all re-routing attempts fail, we drop
-            this.drop(currPipe.getLevel(), this.stack);
+            this.drop(currPipe.getLevel(), ItemResource.of(this.stack), this.stack.count());
         }
     }
 
     @Override
-    public void drop(Level world, ItemStack stack) {
-        var item = new ItemEntity(world, this.x, this.y, this.z, stack.copy());
+    public void drop(Level world, ItemResource resource, int amount) {
+        var item = new ItemEntity(world, this.x, this.y, this.z, resource.toStack(amount));
         item.level().addFreshEntity(item);
     }
 
@@ -275,11 +290,6 @@ public class PipeItem implements IPipeItem {
         this.path.clear();
         for (var pos : input.listOrEmpty("path", BlockPos.CODEC))
             this.path.add(pos);
-    }
-
-    @Override
-    public int getItemsOnTheWay(BlockPos goalInv) {
-        return this.stack.getCount();
     }
 
     @Override

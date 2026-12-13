@@ -45,9 +45,9 @@ public class PressurizerBlockEntity extends BlockEntity implements MenuProvider,
         super(Registry.pressurizerBlockEntity, pos, state);
     }
 
-    public boolean pressurizeItem(ItemStack stack, TransactionContext transaction) {
-        var amount = 100 * stack.getCount();
-        return this.energy.extract(amount, transaction) >= amount;
+    public boolean pressurizeItem(int amount, TransactionContext transaction) {
+        var energy = 100 * amount;
+        return this.energy.extract(energy, transaction) >= energy;
     }
 
     public float getEnergyPercentage() {
