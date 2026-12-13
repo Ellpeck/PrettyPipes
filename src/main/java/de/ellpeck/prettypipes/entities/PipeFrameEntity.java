@@ -65,10 +65,10 @@ public class PipeFrameEntity extends ItemFrame implements IEntityWithComplexSpaw
 
     @Override
     public boolean survives() {
-        return super.survives() && PipeFrameEntity.canPlace(this.level(), this.pos, this.getDirection());
+        return !this.hasLevelCollision(this.getPopBox()) && PipeFrameEntity.getAttachedPipe(this.level(), this.pos, this.getDirection()) != null;
     }
 
-    private static BlockPos getAttachedPipe(Level world, BlockPos pos, Direction direction) {
+    public static BlockPos getAttachedPipe(Level world, BlockPos pos, Direction direction) {
         for (var i = 1; i <= 2; i++) {
             var offset = pos.relative(direction.getOpposite(), i);
             var state = world.getBlockState(offset);
@@ -76,10 +76,6 @@ public class PipeFrameEntity extends ItemFrame implements IEntityWithComplexSpaw
                 return offset;
         }
         return null;
-    }
-
-    public static boolean canPlace(Level world, BlockPos pos, Direction direction) {
-        return PipeFrameEntity.getAttachedPipe(world, pos, direction) != null;
     }
 
     public int getAmount() {

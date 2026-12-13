@@ -8,14 +8,21 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.GlowItemFrame;
 import net.minecraft.world.entity.decoration.HangingEntity;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.gameevent.GameEvent;
 
+import java.util.Optional;
 import java.util.function.Consumer;
 
 public class PipeFrameItem extends Item {
@@ -27,23 +34,25 @@ public class PipeFrameItem extends Item {
     // HangingEntityItem copypasta mostly, since it hardcodes the entities bleh
     @Override
     public InteractionResult useOn(UseOnContext context) {
-        var blockpos = context.getClickedPos();
-        var direction = context.getClickedFace();
-        var blockpos1 = blockpos.relative(direction);
-        var playerentity = context.getPlayer();
-        var itemstack = context.getItemInHand();
-        if (playerentity != null && !this.canPlace(playerentity, direction, itemstack, blockpos1)) {
+        var pos = context.getClickedPos();
+        var clickedFace = context.getClickedFace();
+        var blockPos = pos.relative(clickedFace);
+        var player = context.getPlayer();
+        var itemInHand = context.getItemInHand();
+        if (player != null && !this.mayPlace(player, clickedFace, itemInHand, blockPos)) {
             return InteractionResult.FAIL;
         } else {
-            var world = context.getLevel();
-            HangingEntity hangingentity = new PipeFrameEntity(Registry.pipeFrameEntity, world, blockpos1, direction);
-            if (hangingentity.survives()) {
-                if (!world.isClientSide()) {
-                    hangingentity.playPlacementSound();
-                    world.addFreshEntity(hangingentity);
+            var level = context.getLevel();
+            HangingEntity entity = new PipeFrameEntity(Registry.pipeFrameEntity, level, blockPos, clickedFace);
+            EntityType.<HangingEntity>createDefaultStackConfig(level, itemInHand, player).accept(entity);
+            if (entity.survives()) {
+                if (!level.isClientSide()) {
+                    entity.playPlacementSound();
+                    level.gameEvent(player, GameEvent.ENTITY_PLACE, entity.position());
+                    level.addFreshEntity(entity);
                 }
 
-                itemstack.shrink(1);
+                itemInHand.shrink(1);
                 return InteractionResult.SUCCESS;
             } else {
                 return InteractionResult.CONSUME;
@@ -51,8 +60,8 @@ public class PipeFrameItem extends Item {
         }
     }
 
-    protected boolean canPlace(Player playerIn, Direction directionIn, ItemStack itemStackIn, BlockPos posIn) {
-        return !directionIn.getAxis().isVertical() && playerIn.mayUseItemAt(posIn, directionIn, itemStackIn) && PipeFrameEntity.canPlace(playerIn.level(), posIn, directionIn);
+    protected boolean mayPlace(Player player, Direction direction, ItemStack itemStack, BlockPos blockPos) {
+        return player.level().isInsideBuildHeight(blockPos) && player.mayUseItemAt(blockPos, direction, itemStack) && PipeFrameEntity.getAttachedPipe(player.level(), blockPos, direction) != null;
     }
 
     @Override
