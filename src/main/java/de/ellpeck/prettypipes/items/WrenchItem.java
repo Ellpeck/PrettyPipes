@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -18,9 +19,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 
@@ -29,8 +27,7 @@ import java.util.function.Consumer;
 public class WrenchItem extends Item {
 
     public WrenchItem(Item.Properties properties) {
-        // TODO check if this actually makes the wrench enchantable
-        super(properties.stacksTo(1).component(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
+        super(properties.stacksTo(1).enchantable(1));
     }
 
     @Override
@@ -49,7 +46,7 @@ public class WrenchItem extends Item {
             if (!world.isClientSide()) {
                 if (tile.cover != null) {
                     // remove the cover
-                    tile.removeCover();
+                    tile.removeCover(player.getMainHandItem());
                     Utility.sendBlockEntityToClients(tile);
                 } else {
                     // remove the pipe
@@ -112,11 +109,6 @@ public class WrenchItem extends Item {
     @Override
     public void appendHoverText(ItemStack itemStack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag tooltipFlag) {
         Utility.addTooltip(BuiltInRegistries.ITEM.getKey(this).getPath(), builder);
-    }
-
-    @Override
-    public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
-        return enchantment == Enchantments.SILK_TOUCH;
     }
 
 }

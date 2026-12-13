@@ -303,8 +303,8 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
 
     public List<ItemStack> getAllCraftables() {
         return this.streamModules()
-                .flatMap(m -> m.getRight().getAllCraftables(m.getLeft(), this).stream())
-                .collect(Collectors.toList());
+            .flatMap(m -> m.getRight().getAllCraftables(m.getLeft(), this).stream())
+            .collect(Collectors.toList());
     }
 
     public int getCraftableAmount(Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain) {
@@ -384,10 +384,10 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
         return -1;
     }
 
-    public void removeCover() {
+    public void removeCover(ItemStack tool) {
         if (this.level.isClientSide())
             return;
-        var drops = Block.getDrops(this.cover, (ServerLevel) this.level, this.worldPosition, null);
+        var drops = Block.getDrops(this.cover, (ServerLevel) this.level, this.worldPosition, null, null, tool);
         for (var drop : drops)
             Containers.dropItemStack(this.level, this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ(), drop);
         this.cover = null;
@@ -399,8 +399,8 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
 
     public int getNextNode(List<BlockPos> nodes, int index) {
         return this.streamModules()
-                .map(m -> m.getRight().getCustomNextNode(m.getLeft(), this, nodes, index))
-                .filter(m -> m != null && m >= 0).findFirst().orElse(index);
+            .map(m -> m.getRight().getCustomNextNode(m.getLeft(), this, nodes, index))
+            .filter(m -> m != null && m >= 0).findFirst().orElse(index);
     }
 
     public List<ItemFilter> getFilters(Direction direction) {

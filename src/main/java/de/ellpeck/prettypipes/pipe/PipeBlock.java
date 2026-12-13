@@ -121,7 +121,6 @@ public class PipeBlock extends BaseEntityBlock implements SimpleWaterloggedBlock
         }
     }
 
-
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -270,7 +269,7 @@ public class PipeBlock extends BaseEntityBlock implements SimpleWaterloggedBlock
                     item.drop(worldIn, item.getContent());
                 pipe.getItems().clear();
                 if (pipe.cover != null)
-                    pipe.removeCover();
+                    pipe.removeCover(ItemStack.EMPTY);
                 for (var craft : pipe.getActiveCrafts()) {
                     for (var lock : craft.ingredientsToRequest)
                         lock.ifLeft(network::resolveNetworkLock);
