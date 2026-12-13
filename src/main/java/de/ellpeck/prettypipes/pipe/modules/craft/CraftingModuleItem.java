@@ -29,6 +29,9 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.*;
@@ -116,7 +119,7 @@ public class CraftingModuleItem extends ModuleItem {
                     if (craft.moduleSlot == slot) {
                         // check whether the crafting results have arrived in storage
                         if (craft.resultStackRemain.isEmpty()) {
-                            // the result stack is empty from the start if this was a partial craft whose results shouldn't be delivered anywhere
+                            // the result resource is empty from the start if this was a partial craft whose results shouldn't be delivered anywhere
                             // (ie someone requested 3 sticks with ensureItemOrder, but the recipe always makes 4, so the 4th recipe has no destination)
                             crafts.remove();
                         } else {
@@ -172,7 +175,7 @@ public class CraftingModuleItem extends ModuleItem {
     }
 
     @Override
-    public int getCraftableAmount(ItemStack module, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain) {
+    public int getCraftableAmount(ItemStack module, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain) {
         var network = PipeNetwork.get(tile.getLevel());
         network.startProfile("get_craftable_amount");
         var items = network.getOrderedNetworkItems(tile.getBlockPos());
@@ -180,11 +183,11 @@ public class CraftingModuleItem extends ModuleItem {
         var content = module.get(Contents.TYPE);
 
         var craftable = 0;
-        for (var i = 0; i < content.output.getSlots(); i++) {
-            var out = content.output.getStackInSlot(i);
-            if (!out.isEmpty() && ItemEquality.compareItems(tile.getLevel().registryAccess(), out, stack, equalityTypes)) {
+        for (var i = 0; i < content.output.size(); i++) {
+            var out = ItemUtil.getStack(content.output, i);
+            if (!out.isEmpty() && ItemEquality.compareItems(tile.getLevel().registryAccess(), out, resource, equalityTypes)) {
                 // figure out how many crafting operations we can actually do with the input items we have in the network
-                var availableCrafts = CraftingTerminalBlockEntity.getAvailableCrafts(tile, content.input.getSlots(), content.input::getStackInSlot, k -> true, s -> items, unavailableConsumer, CraftingModuleItem.addDependency(dependencyChain, module), equalityTypes);
+                var availableCrafts = CraftingTerminalBlockEntity.getAvailableCrafts(tile, content.input.size(), content.input::getResource, k -> true, s -> items, unavailableConsumer, CraftingModuleItem.addDependency(dependencyChain, module), equalityTypes);
                 if (availableCrafts > 0)
                     craftable += out.getCount() * availableCrafts;
             }
@@ -230,7 +233,7 @@ public class CraftingModuleItem extends ModuleItem {
                 for (var lock : ret.getLeft())
                     toRequest.add(Either.left(lock));
                 for (var dep : ret.getRight()) {
-                    // if the dependency doesn't have a result stack, it means it's an extraneous craft and we don't need to mark it as a dependency!
+                    // if the dependency doesn't have a result resource, it means it's an extraneous craft and we don't need to mark it as a dependency!
                     if (dep.resultStackRemain.isEmpty())
                         continue;
                     // set crafting dependencies as in progress immediately so that, when canceling, they don't leave behind half-crafted intermediate dependencies
@@ -264,9 +267,9 @@ public class CraftingModuleItem extends ModuleItem {
         var allCrafts = tile.getActiveCrafts();
         var provider = tile.level().registryAccess();
         for (var craft : allCrafts.stream().filter(c -> c.moduleSlot == slot && !c.getTravelingIngredient(provider, stack, equalityTypes).isEmpty()).toList()) {
-            // TODO currently, we always shrink by the size of stack, even if the container can't actually accept the entire stack
-            //  some containers' getAvailableDestination method returns an incorrect value (because it's a heuristic), so parts of this stack might be sent back,
-            //  in which case we have to add it back to the collection of items we need to request (as an item stack since we won't have the lock anymore)
+            // TODO currently, we always shrink by the size of resource, even if the container can't actually accept the entire resource
+            //  some containers' getAvailableDestination method returns an incorrect value (because it's a heuristic), so parts of this resource might be sent back,
+            //  in which case we have to add it back to the collection of items we need to request (as an item resource since we won't have the lock anymore)
             var traveling = craft.getTravelingIngredient(provider, stack, equalityTypes);
             traveling.shrink(stack.getCount());
             if (traveling.isEmpty())
@@ -315,7 +318,7 @@ public class CraftingModuleItem extends ModuleItem {
         return deps;
     }
 
-    public record Contents(ItemStackHandler input, ItemStackHandler output, boolean emitRedstone,
+    public record Contents(ItemStacksResourceHandler input, ItemStacksResourceHandler output, boolean emitRedstone,
                            InsertionType insertionType, boolean insertUnstacked) {
 
         public static final Codec<Contents> CODEC = RecordCodecBuilder.create(i -> i.group(

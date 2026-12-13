@@ -1,6 +1,6 @@
 package de.ellpeck.prettypipes.network;
 
-import de.ellpeck.prettypipes.misc.EquatableItemStack;
+import de.ellpeck.prettypipes.misc.EquatableItemResource;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -10,10 +10,10 @@ import java.util.List;
 public class NetworkItem {
 
     private final List<NetworkLocation> locations = new ArrayList<>();
-    private final EquatableItemStack item;
+    private final EquatableItemResource item;
     private int amount;
 
-    public NetworkItem(EquatableItemStack item) {
+    public NetworkItem(EquatableItemResource item) {
         this.item = item;
     }
 
@@ -28,7 +28,7 @@ public class NetworkItem {
     }
 
     public ItemStack asStack() {
-        var stack = this.item.stack().copy();
+        var stack = this.item.resource().copy();
         stack.setCount(this.amount);
         return stack;
     }

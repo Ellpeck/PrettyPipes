@@ -3,15 +3,15 @@ package de.ellpeck.prettypipes.network;
 import de.ellpeck.prettypipes.misc.ItemEquality;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.common.util.ValueIOSerializable;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -24,7 +24,7 @@ public class NetworkLocation implements ValueIOSerializable {
     public BlockPos pipePos;
     public Direction direction;
     private Map<Integer, ItemStack> itemCache;
-    private IItemHandler handlerCache;
+    private ResourceHandler<ItemResource> handlerCache;
 
     public NetworkLocation(BlockPos pipePos, Direction direction) {
         this.pipePos = pipePos;
@@ -35,19 +35,11 @@ public class NetworkLocation implements ValueIOSerializable {
         this.deserialize(input);
     }
 
-    public List<Integer> getStackSlots(Level world, ItemStack stack, ItemEquality... equalityTypes) {
-        if (this.isEmpty(world))
-            return Collections.emptyList();
-        return this.getItems(world).entrySet().stream()
-            .filter(kv -> ItemEquality.compareItems(world.registryAccess(), kv.getValue(), stack, equalityTypes) && this.canExtract(world, kv.getKey()))
-            .map(Map.Entry::getKey).collect(Collectors.toList());
-    }
-
-    public int getItemAmount(Level world, ItemStack stack, ItemEquality... equalityTypes) {
+    public int getItemAmount(Level world, ItemResource resource, ItemEquality... equalityTypes) {
         if (this.isEmpty(world))
             return 0;
         return this.getItems(world).entrySet().stream()
-            .filter(kv -> ItemEquality.compareItems(world.registryAccess(), stack, kv.getValue(), equalityTypes) && this.canExtract(world, kv.getKey()))
+            .filter(kv -> ItemEquality.compareItems(world.registryAccess(), resource, ItemResource.of(kv.getValue()), equalityTypes) && this.canExtract(world, kv.getKey()))
             .mapToInt(kv -> kv.getValue().getCount()).sum();
     }
 
@@ -55,8 +47,8 @@ public class NetworkLocation implements ValueIOSerializable {
         if (this.itemCache == null) {
             var handler = this.getItemHandler(world);
             if (handler != null) {
-                for (var i = 0; i < handler.getSlots(); i++) {
-                    var stack = handler.getStackInSlot(i);
+                for (var i = 0; i < handler.size(); i++) {
+                    var stack = ItemUtil.getStack(handler, i);
                     // check if the slot is accessible to us
                     if (stack.isEmpty())
                         continue;
@@ -75,7 +67,7 @@ public class NetworkLocation implements ValueIOSerializable {
         return handler != null && !handler.extractItem(slot, 1, true).isEmpty();
     }
 
-    public IItemHandler getItemHandler(Level world) {
+    public ResourceHandler<ItemResource> getItemHandler(Level world) {
         if (this.handlerCache == null) {
             var network = PipeNetwork.get(world);
             var pipe = network.getPipe(this.pipePos);

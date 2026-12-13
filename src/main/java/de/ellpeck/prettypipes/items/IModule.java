@@ -1,6 +1,5 @@
 package de.ellpeck.prettypipes.items;
 
-import com.mojang.blaze3d.resource.ResourceHandle;
 import de.ellpeck.prettypipes.misc.DirectionSelector;
 import de.ellpeck.prettypipes.misc.ItemFilter;
 import de.ellpeck.prettypipes.network.ActiveCraft;
@@ -11,8 +10,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.apache.commons.lang3.tuple.Pair;
+import org.apache.commons.lang3.tuple.Triple;
 
 import java.util.Collection;
 import java.util.List;
@@ -25,11 +26,11 @@ public interface IModule {
 
     void tick(ItemStack module, PipeBlockEntity tile);
 
-    boolean canNetworkSee(ItemStack module, PipeBlockEntity tile, Direction direction, IItemHandler handler);
+    boolean canNetworkSee(ItemStack module, PipeBlockEntity tile, Direction direction, ResourceHandler<ItemResource> handler);
 
-    boolean canAcceptItem(ItemStack module, PipeBlockEntity tile, ItemStack stack, Direction direction, IItemHandler destination);
+    boolean canAcceptItem(ItemStack module, PipeBlockEntity tile, ItemResource resource, int amount, Direction direction, ResourceHandler<ItemResource> destination);
 
-    int getMaxInsertionAmount(ItemStack module, PipeBlockEntity tile, ItemStack stack, IItemHandler destination);
+    int getMaxInsertionAmount(ItemStack module, PipeBlockEntity tile, ItemResource resource, ResourceHandler<ItemResource> destination);
 
     int getPriority(ItemStack module, PipeBlockEntity tile);
 
@@ -45,9 +46,9 @@ public interface IModule {
 
     List<ItemStack> getAllCraftables(ItemStack module, PipeBlockEntity tile);
 
-    int getCraftableAmount(ItemStack module, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain);
+    int getCraftableAmount(ItemStack module, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain);
 
-    Pair<ItemStack, Collection<ActiveCraft>> craft(ItemStack module, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain);
+    Pair<Integer, Collection<ActiveCraft>> craft(ItemStack module, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain);
 
     Integer getCustomNextNode(ItemStack module, PipeBlockEntity tile, List<BlockPos> nodes, int index);
 
@@ -55,6 +56,6 @@ public interface IModule {
 
     DirectionSelector getDirectionSelector(ItemStack module, PipeBlockEntity tile);
 
-    ItemStack store(ItemStack module, PipeBlockEntity tile, ItemStack stack, Direction direction);
+    int store(ItemStack module, PipeBlockEntity tile, ItemResource resource, int amount, Direction direction);
 
 }

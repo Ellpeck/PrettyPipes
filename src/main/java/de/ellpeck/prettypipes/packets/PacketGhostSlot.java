@@ -5,8 +5,10 @@ import com.mojang.datafixers.util.Pair;
 import de.ellpeck.prettypipes.PrettyPipes;
 import de.ellpeck.prettypipes.Utility;
 import de.ellpeck.prettypipes.terminal.CraftingTerminalBlockEntity;
+import kotlin.collections.builders.ListBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderSet;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -19,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,14 +49,14 @@ public record PacketGhostSlot(BlockPos pos, List<Entry> stacks) implements Custo
     }
 
     // TODO the crafting module should probably also use a system like this to allow recipes that have multiple options & to also pick the items we have most of (like the terminal does in setGhostItems)
-    public record Entry(Optional<List<ItemStack>> stacks, Optional<TagKey<Item>> tag) {
+    public record Entry(Optional<List<ItemResource>> stacks, Optional<TagKey<Item>> tag) {
 
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(
-            ByteBufCodecs.optional(ItemStack.OPTIONAL_LIST_STREAM_CODEC), Entry::stacks,
+            ByteBufCodecs.optional(ByteBufCodecs.collection(NonNullList::createWithCapacity, ItemResource.STREAM_CODEC)), Entry::stacks,
             ByteBufCodecs.optional(ByteBufCodecs.fromCodec(TagKey.codec(Registries.ITEM))), Entry::tag,
             Entry::new);
 
-        public static Entry fromStacks(Level level, List<ItemStack> stacks) {
+        public static Entry fromStacks(Level level, List<ItemResource> stacks) {
             var tag = Entry.getTagForStacks(level, stacks);
             if (tag != null) {
                 return new Entry(Optional.empty(), Optional.of(tag));
@@ -62,14 +65,14 @@ public record PacketGhostSlot(BlockPos pos, List<Entry> stacks) implements Custo
             }
         }
 
-        public List<ItemStack> getStacks(Level level) {
+        public List<ItemResource> getStacks(Level level) {
             return this.stacks.orElseGet(() ->
                 Streams.stream(level.registryAccess().lookup(Registries.ITEM).orElseThrow().getTagOrEmpty(this.tag.orElseThrow()).iterator())
                     .filter(h -> h.value() != null & h.value() != Items.AIR)
-                    .map(h -> new ItemStack(h.value())).collect(Collectors.toList()));
+                    .map(h -> ItemResource.of(h.value())).collect(Collectors.toList()));
         }
 
-        private static TagKey<Item> getTagForStacks(Level level, List<ItemStack> stacks) {
+        private static TagKey<Item> getTagForStacks(Level level, List<ItemResource> stacks) {
             return level.registryAccess().lookup(Registries.ITEM).orElseThrow().getTags().filter(e -> {
                 var tag = e.contents();
                 if (tag.size() != stacks.size())

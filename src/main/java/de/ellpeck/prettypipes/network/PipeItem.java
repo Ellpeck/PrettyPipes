@@ -245,7 +245,7 @@ public class PipeItem implements IPipeItem {
     @Override
     public void serialize(ValueOutput output) {
         output.putString("type", this.type.toString());
-        output.store("stack", ItemStack.CODEC, this.stack);
+        output.store("resource", ItemStack.CODEC, this.stack);
         output.putFloat("speed", this.speed);
         output.store("start_inv", BlockPos.CODEC, this.startInventory);
         output.store("dest_inv", BlockPos.CODEC, this.destInventory);
@@ -262,7 +262,7 @@ public class PipeItem implements IPipeItem {
 
     @Override
     public void deserialize(ValueInput input) {
-        this.stack = input.read("stack", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        this.stack = input.read("resource", ItemStack.CODEC).orElse(ItemStack.EMPTY);
         this.speed = input.getFloatOr("speed", 0);
         this.startInventory = input.read("start_inv", BlockPos.CODEC).orElse(null);
         this.destInventory = input.read("dest_inv", BlockPos.CODEC).orElse(null);
@@ -324,7 +324,7 @@ public class PipeItem implements IPipeItem {
 
     @Override
     public String toString() {
-        return "PipeItem{" + "stack=" + this.stack + ", x=" + this.x + ", y=" + this.y + ", z=" + this.z + ", startInventory=" + this.startInventory + ", destInventory=" + this.destInventory + '}';
+        return "PipeItem{" + "resource=" + this.stack + ", x=" + this.x + ", y=" + this.y + ", z=" + this.z + ", startInventory=" + this.startInventory + ", destInventory=" + this.destInventory + '}';
     }
 
     protected int getModelCount() {

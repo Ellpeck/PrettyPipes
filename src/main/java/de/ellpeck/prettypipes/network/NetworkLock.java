@@ -33,14 +33,14 @@ public class NetworkLock implements ValueIOSerializable {
     public void serialize(ValueOutput output) {
         output.store("id", UUIDUtil.CODEC, this.lockId);
         this.location.serialize(output.child("location"));
-        output.store("stack", ItemStack.CODEC, this.stack);
+        output.store("resource", ItemStack.CODEC, this.stack);
     }
 
     @Override
     public void deserialize(ValueInput input) {
         this.lockId = input.read("id", UUIDUtil.CODEC).orElse(null);
         this.location = new NetworkLocation(input.childOrEmpty("location"));
-        this.stack = input.read("stack", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        this.stack = input.read("resource", ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Override
@@ -57,6 +57,6 @@ public class NetworkLock implements ValueIOSerializable {
 
     @Override
     public String toString() {
-        return "NetworkLock{" + "location=" + this.location.pipePos + ", stack=" + this.stack + '}';
+        return "NetworkLock{" + "location=" + this.location.pipePos + ", resource=" + this.stack + '}';
     }
 }

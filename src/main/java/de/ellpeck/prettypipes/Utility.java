@@ -22,6 +22,9 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.transfer.item.ItemStackResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.function.Consumer;
@@ -31,25 +34,15 @@ import java.util.stream.IntStream;
 @SuppressWarnings("ALL")
 public final class Utility {
 
-    public static final Codec<ItemStackHandler> ITEM_STACK_HANDLER_CODEC = RecordCodecBuilder.create(builder -> builder.group(
-        Codec.INT.fieldOf("size").forGetter(h -> h.getSlots()),
-        Codec.list(ItemStack.OPTIONAL_CODEC).fieldOf("items").forGetter(h -> IntStream.range(0, h.getSlots()).mapToObj(h::getStackInSlot).toList())
-    ).apply(builder, (size, items) -> {
-        var ret = new ItemStackHandler(size);
-        for (var i = 0; i < items.size(); i++)
-            ret.setStackInSlot(i, items.get(i));
-        return ret;
-    }));
-
     public static <T extends BlockEntity> T getBlockEntity(Class<T> type, BlockGetter world, BlockPos pos) {
         var tile = world.getBlockEntity(pos);
         return type.isInstance(tile) ? (T) tile : null;
     }
 
-    public static void dropInventory(BlockEntity tile, IItemHandler inventory) {
+    public static void dropInventory(BlockEntity tile, ItemStacksResourceHandler inventory) {
         var pos = tile.getBlockPos();
-        for (var i = 0; i < inventory.getSlots(); i++) {
-            var stack = inventory.getStackInSlot(i);
+        for (var i = 0; i < inventory.size(); i++) {
+            var stack = ItemUtil.getStack(inventory, i);
             if (!stack.isEmpty())
                 Containers.dropItemStack(tile.getLevel(), pos.getX(), pos.getY(), pos.getZ(), stack);
         }
@@ -84,7 +77,7 @@ public final class Utility {
             if (slotIndex >= inventoryStart) {
                 // shift into this container here
                 // mergeItemStack with the slots that newStack should go into
-                // return an empty stack if mergeItemStack fails
+                // return an empty resource if mergeItemStack fails
                 var slots = predicate.apply(newStack);
                 if (slots != null) {
                     if (!merge.mergeItemStack(newStack, slots.getLeft(), slots.getRight(), false))

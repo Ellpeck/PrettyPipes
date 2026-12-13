@@ -3,7 +3,7 @@ package de.ellpeck.prettypipes.terminal;
 import de.ellpeck.prettypipes.PrettyPipes;
 import de.ellpeck.prettypipes.Registry;
 import de.ellpeck.prettypipes.Utility;
-import de.ellpeck.prettypipes.misc.EquatableItemStack;
+import de.ellpeck.prettypipes.misc.EquatableItemResource;
 import de.ellpeck.prettypipes.misc.ItemEquality;
 import de.ellpeck.prettypipes.network.*;
 import de.ellpeck.prettypipes.packets.PacketNetworkItems;
@@ -29,11 +29,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.wrapper.RangedWrapper;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.apache.commons.lang3.tuple.Pair;
 
-import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.*;
 import java.util.function.Consumer;
@@ -41,13 +41,8 @@ import java.util.stream.Collectors;
 
 public class ItemTerminalBlockEntity extends BlockEntity implements IPipeConnectable, MenuProvider {
 
-    public final ItemStackHandler items = new ItemStackHandler(12) {
-        @Override
-        public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
-            return true;
-        }
-    };
-    protected Map<EquatableItemStack, NetworkItem> networkItems;
+    public final ItemStacksResourceHandler items = new ItemStacksResourceHandler(12);
+    protected Map<EquatableItemResource, NetworkItem> networkItems;
     private final Queue<NetworkLock> existingRequests = new LinkedList<>();
 
     public ItemTerminalBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -70,13 +65,20 @@ public class ItemTerminalBlockEntity extends BlockEntity implements IPipeConnect
         var interval = pipe.pressurizer != null ? 2 : 10;
         if (terminal.level.getGameTime() % interval == 0) {
             for (var i = 6; i < 12; i++) {
-                var extracted = terminal.items.extractItem(i, Integer.MAX_VALUE, true);
-                if (extracted.isEmpty())
+                var resource = terminal.items.getResource(i);
+                int canExtract;
+                try (var transaction = Transaction.openRoot()) {
+                    canExtract = terminal.items.extract(resource, Integer.MAX_VALUE, transaction);
+                }
+                if (canExtract <= 0)
                     continue;
-                var remain = network.routeItem(pipe.getBlockPos(), terminal.getBlockPos(), extracted, true);
-                if (remain.getCount() == extracted.getCount())
+                var extracted = network.routeItem(pipe.getBlockPos(), terminal.getBlockPos(), resource, canExtract, true);
+                if (extracted <= 0)
                     continue;
-                terminal.items.extractItem(i, extracted.getCount() - remain.getCount(), false);
+                try (var transaction = Transaction.openRoot()) {
+                    terminal.items.extract(resource, extracted, transaction);
+                    transaction.commit();
+                }
                 break;
             }
 
@@ -173,7 +175,7 @@ public class ItemTerminalBlockEntity extends BlockEntity implements IPipeConnect
     }
 
     public int requestItemImpl(ItemStack stack, Consumer<ItemStack> unavailableConsumer) {
-        var item = this.networkItems.get(new EquatableItemStack(this.level.registryAccess(), stack, ItemEquality.NBT));
+        var item = this.networkItems.get(new EquatableItemResource(this.level.registryAccess(), stack, ItemEquality.NBT));
         Collection<NetworkLocation> locations = item == null ? Collections.emptyList() : item.getLocations();
         var network = PipeNetwork.get(this.level);
         var ret = network.requestLocksAndStartCrafting(this.getConnectedPipe().getBlockPos(), locations, unavailableConsumer, stack, new Stack<>(), ItemEquality.NBT);
@@ -185,17 +187,17 @@ public class ItemTerminalBlockEntity extends BlockEntity implements IPipeConnect
         return this.level.players().stream().filter(p -> p.containerMenu instanceof ItemTerminalContainer container && container.tile == this).toArray(Player[]::new);
     }
 
-    private Map<EquatableItemStack, NetworkItem> collectItems(ItemEquality... equalityTypes) {
+    private Map<EquatableItemResource, NetworkItem> collectItems(ItemEquality... equalityTypes) {
         var network = PipeNetwork.get(this.level);
         network.startProfile("terminal_collect_items");
         var pipe = this.getConnectedPipe();
-        Map<EquatableItemStack, NetworkItem> items = new HashMap<>();
+        Map<EquatableItemResource, NetworkItem> items = new HashMap<>();
         for (var location : network.getOrderedNetworkItems(pipe.getBlockPos())) {
             for (var entry : location.getItems(this.level).entrySet()) {
                 // make sure we can extract from this slot to display it
                 if (!location.canExtract(this.level, entry.getKey()))
                     continue;
-                var equatable = new EquatableItemStack(this.level.registryAccess(), entry.getValue(), equalityTypes);
+                var equatable = new EquatableItemResource(this.level.registryAccess(), entry.getValue(), equalityTypes);
                 var item = items.computeIfAbsent(equatable, NetworkItem::new);
                 item.add(location, entry.getValue());
             }
