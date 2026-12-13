@@ -17,6 +17,7 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -119,7 +120,8 @@ public class ItemTerminalGui extends AbstractContainerScreen<ItemTerminalContain
             prefs.save();
             this.updateWidgets();
         }).bounds(this.leftPos - 22, this.topPos + 22, 20, 20).build());
-        this.cancelCraftingButton = this.addRenderableWidget(Button.builder(Component.translatable("info." + PrettyPipes.ID + ".cancel_all"), b -> {}).bounds(this.leftPos + this.imageWidth + 4, this.topPos + 4 + 64, 54, 20).build());
+        this.cancelCraftingButton = this.addRenderableWidget(Button.builder(Component.translatable("info." + PrettyPipes.ID + ".cancel_all"), b -> {
+        }).bounds(this.leftPos + this.imageWidth + 4, this.topPos + 4 + 64, 54, 20).build());
         this.cancelCraftingButton.visible = false;
         for (var y = 0; y < 4; y++) {
             for (var x = 0; x < 9; x++)
@@ -296,36 +298,35 @@ public class ItemTerminalGui extends AbstractContainerScreen<ItemTerminalContain
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
-        super.extractLabels(graphics, xm, ym);
-        graphics.text(this.font, this.playerInventoryTitle.getString(), 8 + this.getXOffset(), this.imageHeight - 96 + 2, 4210752, false);
-        graphics.text(this.font, this.title.getString(), 8, 6, 4210752, false);
+        graphics.text(this.font, this.playerInventoryTitle.getString(), 8 + this.getXOffset(), this.imageHeight - 96 + 2, -12566464, false);
+        graphics.text(this.font, this.title.getString(), 8, 6, -12566464, false);
 
         var amount = String.valueOf(this.requestAmount);
-        graphics.text(this.font, amount, (176 + 15 - this.font.width(amount)) / 2 - 7 + this.getXOffset(), 106, 4210752, false);
+        graphics.text(this.font, amount, (176 + 15 - this.font.width(amount)) / 2 - 7 + this.getXOffset(), 106, -12566464, false);
 
         if (this.currentlyCrafting != null && !this.currentlyCrafting.isEmpty()) {
-            graphics.text(this.font, I18n.get("info." + PrettyPipes.ID + ".crafting"), this.imageWidth + 4, 4 + 6, 4210752, false);
+            graphics.text(this.font, I18n.get("info." + PrettyPipes.ID + ".crafting"), this.imageWidth + 4, 4 + 6, -12566464, false);
             if (this.currentlyCrafting.size() > 6)
-                graphics.text(this.font, ". . .", this.imageWidth + 24, 4 + 51, 4210752, false);
+                graphics.text(this.font, ". . .", this.imageWidth + 24, 4 + 51, -12566464, false);
         }
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractBackground(graphics, mouseX, mouseY, a);
-        graphics.blitInscribed(this.getTexture(), this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, this.getTexture(), this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
 
         if (this.sortedItems != null && this.sortedItems.size() >= 9 * 4) {
             var percentage = this.scrollOffset / (float) (this.sortedItems.size() / 9 - 3);
-            graphics.blitInscribed(this.getTexture(), this.leftPos + this.getXOffset() + 172, this.topPos + 18 + (int) (percentage * (70 - 15)), 232, 241, 12, 15);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, this.getTexture(), this.leftPos + this.getXOffset() + 172, this.topPos + 18 + (int) (percentage * (70 - 15)), 232, 241, 12, 15, 256, 256);
         } else {
-            graphics.blitInscribed(this.getTexture(), this.leftPos + this.getXOffset() + 172, this.topPos + 18, 244, 241, 12, 15);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, this.getTexture(), this.leftPos + this.getXOffset() + 172, this.topPos + 18, 244, 241, 12, 15, 256, 256);
         }
 
         // draw the items that are currently crafting
         this.hoveredCrafting = ItemStack.EMPTY;
         if (this.currentlyCrafting != null && !this.currentlyCrafting.isEmpty()) {
-            graphics.blitInscribed(ItemTerminalGui.TEXTURE, this.leftPos + this.imageWidth, this.topPos + 4, 191, 0, 65, 89);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, ItemTerminalGui.TEXTURE, this.leftPos + this.imageWidth, this.topPos + 4, 191, 0, 65, 89, 256, 256);
 
             var x = 0;
             var y = 0;

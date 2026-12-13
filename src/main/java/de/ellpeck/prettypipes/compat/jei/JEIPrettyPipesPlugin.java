@@ -56,7 +56,6 @@ public class JEIPrettyPipesPlugin implements IModPlugin {
         registration.addGhostIngredientHandler(AbstractPipeGui.class, new JEIFilterGhostIngredients());
     }
 
-
     @SubscribeEvent
     public void onInitGui(ScreenEvent.Init.Post event) {
         var screen = event.getScreen();
@@ -75,18 +74,10 @@ public class JEIPrettyPipesPlugin implements IModPlugin {
     @SubscribeEvent
     public void onRenderGuiPre(ScreenEvent.Render.Pre event) {
         var screen = event.getScreen();
-        if (!(screen instanceof ItemTerminalGui))
-            return;
-        var sync = PlayerPrefs.get().syncJei;
-        this.jeiSyncButton.setMessage(Component.literal((sync ? ChatFormatting.GREEN : ChatFormatting.RED) + "J"));
-    }
-
-    @SubscribeEvent
-    public void onRenderGuiPost(ScreenEvent.Render.Post event) {
-        var screen = event.getScreen();
         if (!(screen instanceof ItemTerminalGui terminal))
             return;
         var sync = PlayerPrefs.get().syncJei;
+        this.jeiSyncButton.setMessage(Component.literal((sync ? ChatFormatting.GREEN : ChatFormatting.RED) + "J"));
         if (this.jeiSyncButton.isHovered())
             event.getGuiGraphics().setTooltipForNextFrame(terminal.getMinecraft().font, Component.translatable("info." + PrettyPipes.ID + ".sync_jei." + (sync ? "on" : "off")), event.getMouseX(), event.getMouseY());
     }

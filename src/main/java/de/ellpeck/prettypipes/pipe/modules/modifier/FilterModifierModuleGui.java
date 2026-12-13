@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -32,16 +33,16 @@ public class FilterModifierModuleGui extends AbstractPipeGui<FilterModifierModul
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractBackground(graphics, mouseX, mouseY, a);
-        graphics.blitInscribed(AbstractPipeGui.TEXTURE, this.leftPos + 7, this.topPos + 32 + 15, 0, 196, 162, 60);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractPipeGui.TEXTURE, this.leftPos + 7, this.topPos + 32 + 15, 0, 196, 162, 60, 256, 256);
 
         for (var tag : this.tagButtons)
             tag.draw(graphics, mouseX, mouseY);
 
         if (this.tags.size() >= 6) {
             var percentage = this.scrollOffset / (float) (this.tags.size() - 5);
-            graphics.blitInscribed(AbstractPipeGui.TEXTURE, this.leftPos + 156, this.topPos + 32 + 16 + (int) (percentage * (58 - 15)), 232, 241, 12, 15);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractPipeGui.TEXTURE, this.leftPos + 156, this.topPos + 32 + 16 + (int) (percentage * (58 - 15)), 232, 241, 12, 15, 256, 256);
         } else {
-            graphics.blitInscribed(AbstractPipeGui.TEXTURE, this.leftPos + 156, this.topPos + 32 + 16, 244, 241, 12, 15);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractPipeGui.TEXTURE, this.leftPos + 156, this.topPos + 32 + 16, 244, 241, 12, 15, 256, 256);
         }
     }
 
@@ -120,10 +121,10 @@ public class FilterModifierModuleGui extends AbstractPipeGui<FilterModifierModul
         }
 
         private void draw(GuiGraphicsExtractor graphics, double mouseX, double mouseY) {
-            var color = 4210752;
+            var color = -12566464;
             var text = this.tag.toString();
             if (mouseX >= this.x && mouseY >= this.y && mouseX < this.x + 140 && mouseY < this.y + 12)
-                color = 0xFFFFFF;
+                color = 0xFFFFFFFF;
             if (this.tag.equals(FilterModifierModuleItem.getFilterTag(FilterModifierModuleGui.this.menu.moduleStack)))
                 text = ChatFormatting.BOLD + text;
             graphics.text(FilterModifierModuleGui.this.font, text, this.x, this.y, color, false);

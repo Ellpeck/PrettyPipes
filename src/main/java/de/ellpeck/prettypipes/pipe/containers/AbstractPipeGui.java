@@ -7,6 +7,7 @@ import de.ellpeck.prettypipes.packets.PacketButton;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -53,8 +54,8 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
-        graphics.text(this.font, this.playerInventoryTitle.getString(), 8, this.imageHeight - 96 + 2, 4210752, false);
-        graphics.text(this.font, this.title.getString(), 8, 6 + 32, 4210752, false);
+        graphics.text(this.font, this.playerInventoryTitle.getString(), 8, this.imageHeight - 96 + 2, -12566464, false);
+        graphics.text(this.font, this.title.getString(), 8, 6 + 32, -12566464, false);
         for (var tab : this.tabs)
             tab.drawForeground(graphics, xm, ym);
     }
@@ -62,7 +63,7 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractBackground(graphics, mouseX, mouseY, a);
-        graphics.blitInscribed(AbstractPipeGui.TEXTURE, this.leftPos, this.topPos + 32, 0, 0, 176, 171);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractPipeGui.TEXTURE, this.leftPos, this.topPos + 32, 0, 0, 176, 171, 256, 256);
 
         for (var tab : this.tabs)
             tab.draw(graphics);
@@ -70,7 +71,7 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
         // draw the slots since we're using a blank ui
         for (var slot : this.menu.slots) {
             if (slot instanceof SlotItemHandler)
-                graphics.blitInscribed(AbstractPipeGui.TEXTURE, this.leftPos + slot.x - 1, this.topPos + slot.y - 1, 176, 62, 18, 18);
+                graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractPipeGui.TEXTURE, this.leftPos + slot.x - 1, this.topPos + slot.y - 1, 176, 62, 18, 18, 256, 256);
         }
     }
 
@@ -121,14 +122,14 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
                 height = 32;
                 itemOffset = 7;
             }
-            graphics.blitInscribed(AbstractPipeGui.TEXTURE, this.x, this.y + y, 176, v, 28, height);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractPipeGui.TEXTURE, this.x, this.y + y, 176, v, 28, height, 256, 256);
             graphics.item(this.moduleStack, this.x + 6, this.y + itemOffset);
         }
 
         private void drawForeground(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
             if (mouseX < this.x || mouseY < this.y || mouseX >= this.x + 28 || mouseY >= this.y + 32)
                 return;
-            graphics.setTooltipForNextFrame(AbstractPipeGui.this.font, this.moduleStack.getHoverName(), mouseX - AbstractPipeGui.this.leftPos, mouseY - AbstractPipeGui.this.topPos);
+            graphics.setTooltipForNextFrame(AbstractPipeGui.this.font, this.moduleStack.getHoverName(), mouseX, mouseY);
         }
 
         private boolean onClicked(double mouseX, double mouseY, int button) {
