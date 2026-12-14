@@ -48,10 +48,8 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
                 changed = true;
             }
         }
-        if (changed) {
+        if (changed)
             this.initTabs();
-            System.out.println("CHANGED!");
-        }
     }
 
     @Override
