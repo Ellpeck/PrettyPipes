@@ -28,7 +28,7 @@ public class ItemEquality {
         return new ItemEquality((_, stack, _) -> stack.tags().anyMatch(t -> Objects.equals(tag, t.location())), true, Type.TAG);
     }
 
-    public static boolean compareItems(HolderLookup.Provider provider, ItemResource stack, ItemResource filter, ItemEquality... types) {
+    public static boolean compare(HolderLookup.Provider provider, ItemResource stack, ItemResource filter, ItemEquality... types) {
         // same as ItemStack.isSameItem, but for resources
         var equal = stack.is(filter.getItem());
         if (types.length <= 0)

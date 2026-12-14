@@ -9,13 +9,13 @@ import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 public class JEICraftingTerminalGhostIngredients implements IGhostIngredientHandler<CraftingTerminalGui> {
-
 
     @Override
     public <I> List<Target<I>> getTargetsTyped(CraftingTerminalGui gui, ITypedIngredient<I> ingredient, boolean doStart) {
@@ -51,13 +51,12 @@ public class JEICraftingTerminalGhostIngredients implements IGhostIngredientHand
         @Override
         public void accept(ItemStack ingredient) {
             if (this.gui.getMenu().tile instanceof CraftingTerminalBlockEntity craftingTerminalBlockEntity) {
-                var ghostStack = ingredient.copyWithCount(1);
                 List<PacketGhostSlot.Entry> stacks = new ArrayList<>();
-                for (var i = 0; i < craftingTerminalBlockEntity.craftItems.getSlots(); i++) {
+                for (var i = 0; i < craftingTerminalBlockEntity.craftItems.size(); i++) {
                     if (i != this.curSlotIndex) {
-                        stacks.add(i, new PacketGhostSlot.Entry(Optional.of(List.of(craftingTerminalBlockEntity.ghostItems.getStackInSlot(i))), Optional.empty()));
+                        stacks.add(i, new PacketGhostSlot.Entry(Optional.of(List.of(craftingTerminalBlockEntity.ghostItems.getResource(i))), Optional.empty()));
                     } else {
-                        stacks.add(i, new PacketGhostSlot.Entry(Optional.of(List.of(ghostStack)), Optional.empty()));
+                        stacks.add(i, new PacketGhostSlot.Entry(Optional.of(List.of(ItemResource.of(ingredient))), Optional.empty()));
                     }
                 }
                 ClientPacketDistributor.sendToServer(new PacketGhostSlot(craftingTerminalBlockEntity.getBlockPos(), stacks));

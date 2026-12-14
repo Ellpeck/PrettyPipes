@@ -27,6 +27,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.*;
@@ -44,7 +45,7 @@ public class ItemTerminalGui extends AbstractContainerScreen<ItemTerminalContain
     // craftables have the second parameter set to true
     private final List<Pair<ItemStack, Boolean>> sortedItems = new ArrayList<>();
     private List<ItemStack> items;
-    private List<ItemStack> craftables;
+    private List<ItemResource> craftables;
     private Button minusButton;
     private Button plusButton;
     private Button requestButton;
@@ -96,11 +97,10 @@ public class ItemTerminalGui extends AbstractContainerScreen<ItemTerminalContain
             var widget = this.streamWidgets().filter(w -> w.selected).findFirst();
             if (!widget.isPresent())
                 return;
-            var stack = widget.get().stack.copy();
-            if (stack.isEmpty())
+            var resource = ItemResource.of(widget.get().stack);
+            if (resource.isEmpty())
                 return;
-            stack.setCount(1);
-            ClientPacketDistributor.sendToServer(new PacketRequest(this.menu.tile.getBlockPos(), stack, this.requestAmount));
+            ClientPacketDistributor.sendToServer(new PacketRequest(this.menu.tile.getBlockPos(), resource, this.requestAmount));
             this.requestAmount = 1;
         }).bounds(this.leftPos + this.getXOffset() + 95 - 7 - 25, this.topPos + 115, 50, 20).build());
         this.requestButton.active = false;
@@ -203,7 +203,7 @@ public class ItemTerminalGui extends AbstractContainerScreen<ItemTerminalContain
         return super.keyPressed(event);
     }
 
-    public void updateItemList(List<ItemStack> items, List<ItemStack> craftables, List<ItemStack> currentlyCrafting) {
+    public void updateItemList(List<ItemStack> items, List<ItemResource> craftables, List<ItemStack> currentlyCrafting) {
         this.items = items;
         this.craftables = craftables;
         this.currentlyCrafting = currentlyCrafting;
@@ -224,8 +224,8 @@ public class ItemTerminalGui extends AbstractContainerScreen<ItemTerminalContain
         this.sortedItems.clear();
         for (var stack : this.items)
             this.sortedItems.add(Pair.of(stack, false));
-        for (var stack : this.craftables)
-            this.sortedItems.add(Pair.of(stack, true));
+        for (var resource : this.craftables)
+            this.sortedItems.add(Pair.of(resource.toStack(), true));
 
         // compare by craftability first, and then by the player's chosen order
         Comparator<Pair<ItemStack, Boolean>> fullComparator = Comparator.comparing(Pair::getRight);

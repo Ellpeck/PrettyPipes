@@ -1,13 +1,10 @@
 package de.ellpeck.prettypipes.network;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.ExtraCodecs;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.common.util.ValueIOSerializable;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -18,11 +15,13 @@ public class NetworkLock implements ValueIOSerializable {
     // (two locks could be set for the same item and the same amount if it exists twice in the chest)
     private UUID lockId = UUID.randomUUID();
     public NetworkLocation location;
-    public ItemStack stack;
+    public ItemResource resource;
+    public int amount;
 
-    public NetworkLock(NetworkLocation location, ItemStack stack) {
+    public NetworkLock(NetworkLocation location, ItemResource resource, int amount) {
         this.location = location;
-        this.stack = stack;
+        this.resource = resource;
+        this.amount = amount;
     }
 
     public NetworkLock(ValueInput input) {
@@ -33,14 +32,16 @@ public class NetworkLock implements ValueIOSerializable {
     public void serialize(ValueOutput output) {
         output.store("id", UUIDUtil.CODEC, this.lockId);
         this.location.serialize(output.child("location"));
-        output.store("stack", ItemStack.CODEC, this.stack);
+        output.store("resource", ItemResource.CODEC, this.resource);
+        output.putInt("amount", this.amount);
     }
 
     @Override
     public void deserialize(ValueInput input) {
         this.lockId = input.read("id", UUIDUtil.CODEC).orElse(null);
         this.location = new NetworkLocation(input.childOrEmpty("location"));
-        this.stack = input.read("stack", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        this.resource = input.read("resource", ItemResource.CODEC).orElse(ItemResource.EMPTY);
+        this.amount = input.getIntOr("amount", 0);
     }
 
     @Override
@@ -57,6 +58,6 @@ public class NetworkLock implements ValueIOSerializable {
 
     @Override
     public String toString() {
-        return "NetworkLock{" + "location=" + this.location.pipePos + ", stack=" + this.stack + '}';
+        return "NetworkLock{" + "location=" + this.location.pipePos + ", resource=" + this.resource + ", amount=" + this.amount + '}';
     }
 }

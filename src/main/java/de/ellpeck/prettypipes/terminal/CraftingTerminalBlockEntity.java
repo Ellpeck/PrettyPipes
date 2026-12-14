@@ -24,12 +24,15 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.wrapper.RangedWrapper;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.transfer.RangedResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.apache.commons.lang3.mutable.MutableInt;
+import org.apache.commons.lang3.tuple.Pair;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -52,11 +55,11 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
         super(Registry.craftingTerminalBlockEntity, pos, state);
     }
 
-    public ItemResource getRequestedCraftItem(int slot) {
-        var stack = this.craftItems.getResource(slot);
-        if (!stack.isEmpty())
-            return stack;
-        return this.ghostItems.getResource(slot);
+    public Pair<ItemResource, Integer> getRequestedCraftItem(int slot) {
+        var item = this.craftItems.getResource(slot);
+        if (!item.isEmpty())
+            return Pair.of(item, this.craftItems.getAmountAsInt(slot));
+        return Pair.of(this.ghostItems.getResource(slot), this.ghostItems.getAmountAsInt(slot));
     }
 
     public boolean isGhostItem(int slot) {
@@ -81,7 +84,7 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
                     var network = this.networkItems.get(new EquatableItemResource(this.level.registryAccess(), stack, ItemEquality.NBT));
                     if (network != null) {
                         amount = network.getLocations().stream()
-                            .mapToInt(l -> l.getItemAmount(this.level, stack, ItemEquality.NBT))
+                            .mapToInt(l -> l.getExtractableAmount(this.level, stack, ItemEquality.NBT))
                             .sum();
                     }
                     // check craftables
@@ -96,13 +99,13 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
                     }
                 }
             }
-            this.ghostItems.set(i, ItemResource.of(toSet), toSet.count());
+            this.ghostItems.set(i, toSet, 1);
         }
 
         if (!this.level.isClientSide()) {
             List<PacketGhostSlot.Entry> clients = new ArrayList<>();
-            for (var i = 0; i < this.ghostItems.getSlots(); i++)
-                clients.add(PacketGhostSlot.Entry.fromStacks(this.level, List.of(this.ghostItems.getStackInSlot(i))));
+            for (var i = 0; i < this.ghostItems.size(); i++)
+                clients.add(PacketGhostSlot.Entry.fromStacks(this.level, List.of(this.ghostItems.getResource(i))));
             PacketDistributor.sendToPlayersTrackingChunk((ServerLevel) this.level, ChunkPos.containing(this.getBlockPos()), new PacketGhostSlot(this.getBlockPos(), clients));
         }
     }
@@ -115,7 +118,7 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
         network.startProfile("terminal_request_crafting");
         this.updateItems();
         // get the amount of crafts that we can do
-        var lowestAvailable = CraftingTerminalBlockEntity.getAvailableCrafts(pipe, this.craftItems.getSlots(), i -> this.getRequestedCraftItem(i).copyWithCount(1), this::isGhostItem, s -> {
+        var lowestAvailable = CraftingTerminalBlockEntity.getAvailableCrafts(pipe, this.craftItems.size(), i -> Pair.of(this.getRequestedCraftItem(i).getKey(), 1), this::isGhostItem, s -> {
             var item = this.networkItems.get(s);
             return item != null ? item.getLocations() : Collections.emptyList();
         }, ItemTerminalBlockEntity.onItemUnavailable(player, force), new Stack<>(), ItemEquality.NBT);
@@ -126,13 +129,11 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
             // if we're limiting the amount, pretend we only have that amount available
             if (maxAmount < lowestAvailable)
                 lowestAvailable = maxAmount;
-            for (var i = 0; i < this.craftItems.getSlots(); i++) {
-                var requested = this.getRequestedCraftItem(i);
+            for (var i = 0; i < this.craftItems.size(); i++) {
+                var requested = this.getRequestedCraftItem(i).getLeft();
                 if (requested.isEmpty())
                     continue;
-                requested = requested.copy();
-                requested.setCount(lowestAvailable);
-                this.requestItemImpl(requested, ItemTerminalBlockEntity.onItemUnavailable(player, force));
+                this.requestItemImpl(requested, lowestAvailable, ItemTerminalBlockEntity.onItemUnavailable(player, force));
             }
             player.sendSystemMessage(Component.translatable("info." + PrettyPipes.ID + ".sending_ingredients", lowestAvailable).setStyle(Style.EMPTY.applyFormat(ChatFormatting.GREEN)));
         } else {
@@ -142,12 +143,16 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
     }
 
     public void sendItemsBack() {
-        var outputInventory = new RangedWrapper(this.items, 6, 12);
-        for (var i = 0; i < this.craftItems.getSlots(); i++) {
-            var stack = this.craftItems.getStackInSlot(i);
-            if (!stack.isEmpty()) {
-                var remain = ItemHandlerHelper.insertItemStacked(outputInventory, stack, false);
-                this.craftItems.setStackInSlot(i, remain);
+        var outputInventory = RangedResourceHandler.of(this.items, 6, 12);
+        for (var i = 0; i < this.craftItems.size(); i++) {
+            var resource = this.craftItems.getResource(i);
+            if (!resource.isEmpty()) {
+                try (var transaction = Transaction.openRoot()) {
+                    var inserted = ResourceHandlerUtil.insertStacking(outputInventory, resource, this.craftItems.getAmountAsInt(i), transaction);
+                    if (inserted > 0)
+                        this.craftItems.extract(resource, inserted, transaction);
+                    transaction.commit();
+                }
             }
         }
     }
@@ -176,42 +181,41 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
     }
 
     @Override
-    public ItemStack insertItem(BlockPos pipePos, Direction direction, ItemStack remain, boolean simulate) {
+    public int insertItem(BlockPos pipePos, Direction direction, ItemResource resource, int amount, TransactionContext transaction) {
+        var inserted = 0;
         var pos = pipePos.relative(direction);
         var tile = Utility.getBlockEntity(CraftingTerminalBlockEntity.class, this.level, pos);
         if (tile != null) {
-            remain = remain.copy();
             var lowestSlot = -1;
             do {
-                for (var i = 0; i < tile.craftItems.getSlots(); i++) {
-                    var stack = tile.getRequestedCraftItem(i);
-                    var count = tile.isGhostItem(i) ? 0 : stack.getCount();
-                    if (!ItemStack.isSameItemSameComponents(stack, remain))
+                for (var i = 0; i < tile.craftItems.size(); i++) {
+                    var requested = tile.getRequestedCraftItem(i);
+                    var count = tile.isGhostItem(i) ? 0 : requested.getRight();
+                    if (!requested.getLeft().equals(resource))
                         continue;
                     // ensure that a single non-stackable item can still enter a ghost slot
-                    if (!stack.isStackable() && count >= 1)
+                    if (!requested.getKey().test(ItemStack::isStackable) && count >= 1)
                         continue;
-                    if (lowestSlot < 0 || !tile.isGhostItem(lowestSlot) && count < tile.getRequestedCraftItem(lowestSlot).getCount())
+                    if (lowestSlot < 0 || !tile.isGhostItem(lowestSlot) && count < tile.getRequestedCraftItem(lowestSlot).getRight())
                         lowestSlot = i;
                 }
                 if (lowestSlot >= 0) {
-                    var copy = remain.copy();
-                    copy.setCount(1);
                     // if there were remaining items inserting into the slot with lowest contents, we're overflowing
-                    if (tile.craftItems.insertItem(lowestSlot, copy, simulate).getCount() > 0)
+                    if (tile.craftItems.insert(lowestSlot, resource, 1, transaction) <= 0)
                         break;
-                    remain.shrink(1);
-                    if (remain.isEmpty())
-                        return ItemStack.EMPTY;
+                    inserted++;
+                    if (inserted >= amount)
+                        break;
                 }
             }
             while (lowestSlot >= 0);
-            return ItemHandlerHelper.insertItemStacked(new RangedWrapper(tile.items, 0, 6), remain, simulate);
+            if (inserted < amount)
+                inserted += ResourceHandlerUtil.insertStacking(RangedResourceHandler.of(tile.items, 0, 6), resource, amount - inserted, transaction);
         }
-        return remain;
+        return inserted;
     }
 
-    public static int getAvailableCrafts(PipeBlockEntity tile, int slots, Function<Integer, ItemStack> inputFunction, Predicate<Integer> isGhost, Function<EquatableItemResource, Collection<NetworkLocation>> locationsFunction, Consumer<ItemStack> unavailableConsumer, Stack<ItemStack> dependencyChain, ItemEquality... equalityTypes) {
+    public static int getAvailableCrafts(PipeBlockEntity tile, int slots, Function<Integer, Pair<ItemResource, Integer>> inputFunction, Predicate<Integer> isGhost, Function<EquatableItemResource, Collection<NetworkLocation>> locationsFunction, Consumer<ItemResource> unavailableConsumer, Stack<ItemStack> dependencyChain, ItemEquality... equalityTypes) {
         var network = PipeNetwork.get(tile.getLevel());
         // the highest amount we can craft with the items we have
         var lowestAvailable = Integer.MAX_VALUE;
@@ -219,12 +223,12 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
         Map<EquatableItemResource, MutableInt> requiredItems = new HashMap<>();
         for (var i = 0; i < slots; i++) {
             var requested = inputFunction.apply(i);
-            if (requested.isEmpty())
+            if (requested.getLeft().isEmpty() || requested.getRight() <= 0)
                 continue;
-            var amount = requiredItems.computeIfAbsent(new EquatableItemResource(tile.level().registryAccess(), requested, equalityTypes), s -> new MutableInt());
-            amount.add(requested.getCount());
+            var amount = requiredItems.computeIfAbsent(new EquatableItemResource(tile.level().registryAccess(), requested.getLeft(), equalityTypes), _ -> new MutableInt());
+            amount.add(requested.getRight());
             // if no items fit into the crafting input, we still want to pretend they do for requesting
-            var fit = Math.max(requested.getMaxStackSize() - (isGhost.test(i) ? 0 : requested.getCount()), 1);
+            var fit = Math.max(requested.getLeft().getMaxStackSize() - (isGhost.test(i) ? 0 : requested.getRight()), 1);
             if (lowestAvailable > fit)
                 lowestAvailable = fit;
         }
@@ -234,7 +238,7 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
             // total amount of available items of this type
             var available = 0;
             for (var location : locationsFunction.apply(stack)) {
-                var amount = location.getItemAmount(tile.getLevel(), stack.resource(), equalityTypes);
+                var amount = location.getExtractableAmount(tile.getLevel(), stack.resource(), equalityTypes);
                 if (amount <= 0)
                     continue;
                 amount -= network.getLockedAmount(location.getPos(), stack.resource(), null, equalityTypes);

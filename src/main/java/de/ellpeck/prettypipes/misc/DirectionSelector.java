@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.client.gui.widget.ExtendedButton;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.apache.commons.lang3.ArrayUtils;
 
 import java.util.List;
@@ -27,10 +28,12 @@ public class DirectionSelector {
     private boolean modified;
 
     private final ItemStack stack;
+    private final int moduleSlot;
     private final PipeBlockEntity pipe;
 
-    public DirectionSelector(ItemStack stack, PipeBlockEntity pipe) {
+    public DirectionSelector(ItemStack stack, int moduleSlot, PipeBlockEntity pipe) {
         this.stack = stack;
+        this.moduleSlot = moduleSlot;
         this.pipe = pipe;
         this.load();
     }
@@ -69,6 +72,7 @@ public class DirectionSelector {
             return;
         this.modified = false;
         this.stack.set(Data.TYPE, new Data(this.direction != null ? this.direction.getName() : ""));
+        this.pipe.modules.set(this.moduleSlot, ItemResource.of(this.stack), this.stack.count());
     }
 
     public void load() {
@@ -100,7 +104,7 @@ public class DirectionSelector {
             return false;
         return this.pipe.streamModules()
             .filter(p -> p.getLeft() != this.stack)
-            .map(p -> p.getRight().getDirectionSelector(p.getLeft(), this.pipe))
+            .map(p -> p.getRight().getDirectionSelector(p.getLeft(), p.getMiddle(), this.pipe))
             .noneMatch(p -> p != null && p.direction == dir);
     }
 

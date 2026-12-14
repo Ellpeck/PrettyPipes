@@ -6,19 +6,12 @@ import de.ellpeck.prettypipes.Utility;
 import de.ellpeck.prettypipes.pipe.IPipeItem;
 import de.ellpeck.prettypipes.pipe.PipeBlockEntity;
 import de.ellpeck.prettypipes.pipe.PipeRenderer;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -30,8 +23,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jgrapht.GraphPath;
 import org.jspecify.annotations.Nullable;
 
@@ -122,7 +114,7 @@ public class PipeItem implements IPipeItem {
                     if (!currPipe.getLevel().isClientSide()) {
                         if (currPipe.getBlockPos().equals(this.getDestPipe())) {
                             // ...or store in our destination container if we reached our destination
-                            this.stack = this.store(currPipe);
+                            this.stack.shrink(this.store(currPipe));
                             if (!this.stack.isEmpty())
                                 this.onPathObstructed(currPipe, true);
                         } else {
@@ -176,9 +168,9 @@ public class PipeItem implements IPipeItem {
 
             var dist = new Vec3(this.currGoalPos.getX() + 0.5F - this.x, this.currGoalPos.getY() + 0.5F - this.y, this.currGoalPos.getZ() + 0.5F - this.z);
             dist = dist.normalize();
-            this.x += dist.x * currSpeed;
-            this.y += dist.y * currSpeed;
-            this.z += dist.z * currSpeed;
+            this.x += (float) dist.x * currSpeed;
+            this.y += (float) dist.y * currSpeed;
+            this.z += (float) dist.z * currSpeed;
         }
     }
 
@@ -188,14 +180,14 @@ public class PipeItem implements IPipeItem {
         var network = PipeNetwork.get(currPipe.getLevel());
         if (tryReturn) {
             // first time: we try to return to our input chest
-            if (!this.retryOnObstruction && network.routeItemToLocation(currPipe.getBlockPos(), this.destInventory, this.getStartPipe(), this.startInventory, this.stack, speed -> this)) {
+            if (!this.retryOnObstruction && network.routeItemToLocation(currPipe.getBlockPos(), this.destInventory, this.getStartPipe(), this.startInventory, this.stack.count(), _ -> this)) {
                 this.retryOnObstruction = true;
                 return;
             }
             // second time: we arrived at our input chest, it is full, so we try to find a different goal location
-            var remain = network.routeItem(currPipe.getBlockPos(), this.destInventory, this.stack, (stack, speed) -> this, false);
-            if (!remain.isEmpty())
-                this.drop(currPipe.getLevel(), remain.copy());
+            var routed = network.routeItem(currPipe.getBlockPos(), this.destInventory, ItemResource.of(this.stack), this.stack.count(), (_, _) -> this, false);
+            if (routed > 0)
+                this.drop(currPipe.getLevel(), this.stack.copyWithCount(this.stack.count() - routed));
         } else {
             // if all re-routing attempts fail, we drop
             this.drop(currPipe.getLevel(), this.stack);
@@ -208,9 +200,9 @@ public class PipeItem implements IPipeItem {
         item.level().addFreshEntity(item);
     }
 
-    protected ItemStack store(PipeBlockEntity currPipe) {
+    protected int store(PipeBlockEntity currPipe) {
         var dir = Utility.getDirectionFromOffset(this.destInventory, this.getDestPipe());
-        return currPipe.store(this.stack, dir);
+        return currPipe.store(ItemResource.of(this.stack), this.stack.count(), dir);
     }
 
     protected PipeBlockEntity getNextTile(PipeBlockEntity currPipe, boolean progress) {
@@ -275,11 +267,6 @@ public class PipeItem implements IPipeItem {
         this.path.clear();
         for (var pos : input.listOrEmpty("path", BlockPos.CODEC))
             this.path.add(pos);
-    }
-
-    @Override
-    public int getItemsOnTheWay(BlockPos goalInv) {
-        return this.stack.getCount();
     }
 
     @Override

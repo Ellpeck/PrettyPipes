@@ -7,8 +7,9 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 
 import java.util.List;
 
@@ -35,9 +36,15 @@ public record PacketCraftingModuleTransfer(List<ItemStack> inputs, List<ItemStac
         }
     }
 
-    private static void copy(ItemStackHandler container, List<ItemStack> contents) {
-        for (var i = 0; i < container.getSlots(); i++)
-            container.setStackInSlot(i, i < contents.size() ? contents.get(i) : ItemStack.EMPTY);
+    private static void copy(ItemStacksResourceHandler container, List<ItemStack> contents) {
+        for (var i = 0; i < container.size(); i++) {
+            if (i < contents.size()) {
+                var stack = contents.get(i);
+                container.set(i, ItemResource.of(stack), stack.count());
+            } else {
+                container.set(i, ItemResource.EMPTY, 0);
+            }
+        }
     }
 
 }

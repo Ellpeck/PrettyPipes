@@ -21,8 +21,8 @@ public class FilterModifierModuleContainer extends AbstractPipeContainer<FilterM
     public List<Identifier> getTags() {
         Set<Identifier> unsortedTags = new HashSet<>();
         for (var filter : this.tile.getFilters(null)) {
-            for (var i = 0; i < filter.content.getSlots(); i++) {
-                var stack = filter.content.getStackInSlot(i);
+            for (var i = 0; i < filter.content.size(); i++) {
+                var stack = filter.content.getResource(i);
                 stack.tags().forEach(t -> unsortedTags.add(t.location()));
             }
         }

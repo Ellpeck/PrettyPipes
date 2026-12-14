@@ -11,6 +11,8 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.apache.commons.lang3.tuple.Pair;
 
 import javax.annotation.Nullable;
@@ -19,15 +21,15 @@ public abstract class AbstractPipeContainer<T extends IModule> extends AbstractC
 
     public final PipeBlockEntity tile;
     public final T module;
-    public final int moduleIndex;
+    public final int moduleSlot;
     public final ItemStack moduleStack;
 
-    public AbstractPipeContainer(@Nullable MenuType<?> type, int id, Player player, BlockPos pos, int moduleIndex) {
+    public AbstractPipeContainer(@Nullable MenuType<?> type, int id, Player player, BlockPos pos, int moduleSlot) {
         super(type, id);
         this.tile = Utility.getBlockEntity(PipeBlockEntity.class, player.level(), pos);
-        this.moduleStack = moduleIndex < 0 ? null : this.tile.modules.getStackInSlot(moduleIndex);
-        this.module = moduleIndex < 0 ? null : (T) this.moduleStack.getItem();
-        this.moduleIndex = moduleIndex;
+        this.moduleStack = moduleSlot < 0 ? null : ItemUtil.getStack(this.tile.modules, moduleSlot);
+        this.module = moduleSlot < 0 ? null : (T) this.moduleStack.getItem();
+        this.moduleSlot = moduleSlot;
 
         // needs to be done here so transferStackInSlot works correctly, bleh
         this.addSlots();
@@ -60,5 +62,9 @@ public abstract class AbstractPipeContainer<T extends IModule> extends AbstractC
     @Override
     public boolean stillValid(Player player) {
         return true;
+    }
+
+    public void storeModuleStack() {
+        this.tile.modules.set(this.moduleSlot, ItemResource.of(this.moduleStack), this.moduleStack.count());
     }
 }

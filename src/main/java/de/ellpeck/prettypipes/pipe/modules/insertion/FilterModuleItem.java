@@ -13,7 +13,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
@@ -44,20 +43,20 @@ public class FilterModuleItem extends ModuleItem {
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
-        return new FilterModuleContainer(Registry.filterModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player) {
+        return new FilterModuleContainer(Registry.filterModuleContainer, windowId, player, tile.getBlockPos(), moduleSlot);
     }
 
     @Override
     public ItemFilter getItemFilter(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
-        var filter = new ItemFilter(this.filterSlots, module, tile);
+        var filter = new ItemFilter(this.filterSlots, module, moduleSlot, tile);
         filter.canPopulateFromInventories = this.canPopulateFromInventories;
         return filter;
     }
 
     @Override
     public DirectionSelector getDirectionSelector(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
-        return new DirectionSelector(module, tile);
+        return new DirectionSelector(module, moduleSlot, tile);
     }
 
 }

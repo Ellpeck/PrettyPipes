@@ -14,6 +14,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -55,12 +57,12 @@ public class CraftingTerminalGui extends ItemTerminalGui {
         var tile = this.getCraftingContainer().getTile();
         this.requestButton.active = false;
         this.sendBackButton.active = false;
-        for (var i = 0; i < tile.craftItems.getSlots(); i++) {
-            var requestStack = tile.getRequestedCraftItem(i);
-            if (!requestStack.isEmpty() && requestStack.getCount() < requestStack.getMaxStackSize())
+        for (var i = 0; i < tile.craftItems.size(); i++) {
+            var requested = tile.getRequestedCraftItem(i);
+            if (requested.getRight() > 0 && requested.getRight() < requested.getLeft().getMaxStackSize())
                 this.requestButton.active = true;
-            var realStack = tile.craftItems.getStackInSlot(i);
-            if (!realStack.isEmpty())
+            var real = tile.craftItems.getResource(i);
+            if (!real.isEmpty())
                 this.sendBackButton.active = true;
         }
     }
@@ -71,10 +73,10 @@ public class CraftingTerminalGui extends ItemTerminalGui {
 
         var container = this.getCraftingContainer();
         var tile = container.getTile();
-        for (var i = 0; i < tile.ghostItems.getSlots(); i++) {
-            if (!tile.craftItems.getStackInSlot(i).isEmpty())
+        for (var i = 0; i < tile.ghostItems.size(); i++) {
+            if (!tile.craftItems.getResource(i).isEmpty())
                 continue;
-            var ghost = tile.ghostItems.getStackInSlot(i);
+            var ghost = ItemUtil.getStack(tile.ghostItems, i);
             if (ghost.isEmpty())
                 continue;
             var finalI = i;
@@ -109,16 +111,15 @@ public class CraftingTerminalGui extends ItemTerminalGui {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        var curSlot = this.getSlotUnderMouse();
+        var curSlot = this.getHoveredSlot();
         if (this.draggedItem != null && !this.draggedItem.stack.isEmpty() && curSlot != null && curSlot.index >= 0 && curSlot.index <= 9) {
-            var ghostStack = this.draggedItem.stack.copyWithCount(1);
             List<PacketGhostSlot.Entry> stacks = new ArrayList<>();
             if (this.menu.tile instanceof CraftingTerminalBlockEntity craftingTerminalBlockEntity) {
-                for (var i = 0; i < craftingTerminalBlockEntity.ghostItems.getSlots(); i++) {
+                for (var i = 0; i < craftingTerminalBlockEntity.ghostItems.size(); i++) {
                     if (i != curSlot.index - 1) {
-                        stacks.add(i, new PacketGhostSlot.Entry(Optional.of(List.of(craftingTerminalBlockEntity.ghostItems.getStackInSlot(i))), Optional.empty()));
+                        stacks.add(i, new PacketGhostSlot.Entry(Optional.of(List.of(craftingTerminalBlockEntity.ghostItems.getResource(i))), Optional.empty()));
                     } else {
-                        stacks.add(i, new PacketGhostSlot.Entry(Optional.of(List.of(ghostStack)), Optional.empty()));
+                        stacks.add(i, new PacketGhostSlot.Entry(Optional.of(List.of(ItemResource.of(this.draggedItem.stack))), Optional.empty()));
                     }
                 }
                 ClientPacketDistributor.sendToServer(new PacketGhostSlot(craftingTerminalBlockEntity.getBlockPos(), stacks));

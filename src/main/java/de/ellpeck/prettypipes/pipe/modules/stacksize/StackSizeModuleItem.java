@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
@@ -30,15 +29,15 @@ public class StackSizeModuleItem extends ModuleItem {
         var data = module.getOrDefault(Data.TYPE, Data.DEFAULT);
         var max = data.maxStackSize;
         if (data.limitToMaxStackSize)
-            max = Math.min(max, stack.getMaxStackSize());
+            max = Math.min(max, resource.getMaxStackSize());
         var amount = 0;
-        for (var i = 0; i < destination.getSlots(); i++) {
-            var stored = destination.getStackInSlot(i);
+        for (var i = 0; i < destination.size(); i++) {
+            var stored = destination.getResource(i);
             if (stored.isEmpty())
                 continue;
-            if (!ItemEquality.compareItems(tile.level().registryAccess(), stored, stack, types))
+            if (!ItemEquality.compare(tile.level().registryAccess(), stored, resource, types))
                 continue;
-            amount += stored.getCount();
+            amount += destination.getAmountAsInt(i);
             if (amount >= max)
                 return 0;
         }
@@ -56,8 +55,8 @@ public class StackSizeModuleItem extends ModuleItem {
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
-        return new StackSizeModuleContainer(Registry.stackSizeModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player) {
+        return new StackSizeModuleContainer(Registry.stackSizeModuleContainer, windowId, player, tile.getBlockPos(), moduleSlot);
     }
 
     public record Data(int maxStackSize, boolean limitToMaxStackSize) {

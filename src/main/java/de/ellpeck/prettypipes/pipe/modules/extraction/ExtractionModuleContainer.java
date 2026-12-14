@@ -22,8 +22,8 @@ public class ExtractionModuleContainer extends AbstractPipeContainer<ExtractionM
 
     @Override
     protected void addSlots() {
-        this.filter = this.module.getItemFilter(this.moduleStack, this.tile);
-        this.directionSelector = this.module.getDirectionSelector(this.moduleStack, this.tile);
+        this.filter = this.module.getItemFilter(this.moduleStack, this.moduleSlot, this.tile);
+        this.directionSelector = this.module.getDirectionSelector(this.moduleStack, this.moduleSlot, this.tile);
 
         for (var slot : this.filter.getSlots((176 - this.module.filterSlots * 18) / 2 + 1, 17 + 32))
             this.addSlot(slot);

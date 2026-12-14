@@ -1,34 +1,35 @@
 package de.ellpeck.prettypipes.terminal.containers;
 
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.StackedContents;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 
 import java.util.List;
 import java.util.stream.IntStream;
 
 public class WrappedCraftingInventory implements CraftingContainer {
 
-    private final ItemStackHandler items;
+    private final ItemStacksResourceHandler items;
     private final CraftingTerminalContainer eventHandler;
 
-    public WrappedCraftingInventory(ItemStackHandler items, CraftingTerminalContainer eventHandlerIn) {
+    public WrappedCraftingInventory(ItemStacksResourceHandler items, CraftingTerminalContainer eventHandlerIn) {
         this.eventHandler = eventHandlerIn;
         this.items = items;
     }
 
     @Override
     public int getContainerSize() {
-        return this.items.getSlots();
+        return this.items.size();
     }
 
     @Override
     public boolean isEmpty() {
-        for (var i = 0; i < this.items.getSlots(); i++) {
-            if (!this.items.getStackInSlot(i).isEmpty())
+        for (var i = 0; i < this.items.size(); i++) {
+            if (!this.items.getResource(i).isEmpty())
                 return false;
         }
         return true;
@@ -36,19 +37,19 @@ public class WrappedCraftingInventory implements CraftingContainer {
 
     @Override
     public ItemStack getItem(int index) {
-        return this.items.getStackInSlot(index);
+        return ItemUtil.getStack(this.items, index);
     }
 
     @Override
     public ItemStack removeItemNoUpdate(int index) {
-        var before = this.items.getStackInSlot(index);
-        this.items.setStackInSlot(index, ItemStack.EMPTY);
+        var before = this.getItem(index);
+        this.items.set(index, ItemResource.EMPTY, 0);
         return before;
     }
 
     @Override
     public ItemStack removeItem(int index, int count) {
-        var slotStack = this.items.getStackInSlot(index);
+        var slotStack = this.getItem(index);
         var ret = !slotStack.isEmpty() && count > 0 ? slotStack.split(count) : ItemStack.EMPTY;
         if (!ret.isEmpty()) {
             this.eventHandler.slotsChanged(this);
@@ -58,7 +59,7 @@ public class WrappedCraftingInventory implements CraftingContainer {
 
     @Override
     public void setItem(int index, ItemStack stack) {
-        this.items.setStackInSlot(index, stack);
+        this.items.set(index, ItemResource.of(stack), stack.count());
         this.eventHandler.slotsChanged(this);
     }
 
@@ -74,14 +75,14 @@ public class WrappedCraftingInventory implements CraftingContainer {
 
     @Override
     public void clearContent() {
-        for (var i = 0; i < this.items.getSlots(); i++)
-            this.items.setStackInSlot(i, ItemStack.EMPTY);
+        for (var i = 0; i < this.items.size(); i++)
+            this.items.set(i, ItemResource.EMPTY, 0);
     }
 
     @Override
     public void fillStackedContents(StackedItemContents contents) {
-        for (var i = 0; i < this.items.getSlots(); i++)
-            contents.accountStack(this.items.getStackInSlot(i));
+        for (var i = 0; i < this.items.size(); i++)
+            contents.accountStack(this.getItem(i));
     }
 
     @Override

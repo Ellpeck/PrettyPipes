@@ -38,17 +38,17 @@ public interface IModule {
 
     boolean hasContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile);
 
-    AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex);
+    AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player);
 
     float getItemSpeedIncrease(ItemStack module, int moduleSlot, PipeBlockEntity tile);
 
     boolean canPipeWork(ItemStack module, int moduleSlot, PipeBlockEntity tile);
 
-    List<ItemStack> getAllCraftables(ItemStack module, int moduleSlot, PipeBlockEntity tile);
+    List<ItemResource> getAllCraftables(ItemStack module, int moduleSlot, PipeBlockEntity tile);
 
-    int getCraftableAmount(ItemStack module, int moduleSlot, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain);
+    int getCraftableAmount(ItemStack module, int moduleSlot, PipeBlockEntity tile, Consumer<ItemResource> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain);
 
-    Pair<Integer, Collection<ActiveCraft>> craft(ItemStack module, int moduleSlot, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain);
+    Pair<Integer, Collection<ActiveCraft>> craft(ItemStack module, int moduleSlot, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemResource> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain);
 
     Integer getCustomNextNode(ItemStack module, int moduleSlot, PipeBlockEntity tile, List<BlockPos> nodes, int index);
 

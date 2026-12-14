@@ -28,6 +28,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.apache.logging.log4j.util.TriConsumer;
 
 import javax.annotation.Nullable;
@@ -71,7 +72,7 @@ public record PacketButton(BlockPos pos, int result, List<Integer> data) impleme
             if (data.getFirst() < 0) {
                 player.openMenu(tile, pos);
             } else {
-                var stack = tile.modules.getStackInSlot(data.getFirst());
+                var stack = ItemUtil.getStack(tile.modules, data.getFirst());
                 player.openMenu(new MenuProvider() {
                     @Override
                     public Component getDisplayName() {
@@ -81,7 +82,7 @@ public record PacketButton(BlockPos pos, int result, List<Integer> data) impleme
                     @Nullable
                     @Override
                     public AbstractContainerMenu createMenu(int windowId, Inventory inv, Player player) {
-                        return ((IModule) stack.getItem()).getContainer(stack, tile, windowId, inv, player, data.getFirst());
+                        return ((IModule) stack.getItem()).getContainer(stack, data.getFirst(), tile, windowId, inv, player);
                     }
 
                     @Override
@@ -120,11 +121,13 @@ public record PacketButton(BlockPos pos, int result, List<Integer> data) impleme
             var container = (AbstractPipeContainer<?>) player.containerMenu;
             var moduleData = container.moduleStack.getOrDefault(StackSizeModuleItem.Data.TYPE, StackSizeModuleItem.Data.DEFAULT);
             container.moduleStack.set(StackSizeModuleItem.Data.TYPE, new StackSizeModuleItem.Data(moduleData.maxStackSize(), !moduleData.limitToMaxStackSize()));
+            container.storeModuleStack();
         }),
         STACK_SIZE_AMOUNT((pos, data, player) -> {
             var container = (AbstractPipeContainer<?>) player.containerMenu;
             var moduleData = container.moduleStack.getOrDefault(StackSizeModuleItem.Data.TYPE, StackSizeModuleItem.Data.DEFAULT);
             container.moduleStack.set(StackSizeModuleItem.Data.TYPE, new StackSizeModuleItem.Data(data.getFirst(), moduleData.limitToMaxStackSize()));
+            container.storeModuleStack();
         }),
         CRAFT_TERMINAL_REQUEST((pos, data, player) -> {
             var tile = Utility.getBlockEntity(CraftingTerminalBlockEntity.class, player.level(), pos);
@@ -141,6 +144,7 @@ public record PacketButton(BlockPos pos, int result, List<Integer> data) impleme
         TAG_FILTER((pos, data, player) -> {
             var container = (FilterModifierModuleContainer) player.containerMenu;
             FilterModifierModuleItem.setFilterTag(container.moduleStack, container.getTags().get(data.getFirst()));
+            container.storeModuleStack();
         }),
         DIRECTION_SELECTOR((pos, data, player) -> {
             if (player.containerMenu instanceof IDirectionContainer filtered)

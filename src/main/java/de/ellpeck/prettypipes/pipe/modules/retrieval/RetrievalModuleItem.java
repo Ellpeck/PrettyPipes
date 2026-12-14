@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
@@ -39,7 +38,7 @@ public class RetrievalModuleItem extends ModuleItem {
     public void tick(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         if (!tile.shouldWorkNow(this.speed) || !tile.canWork())
             return;
-        var directions = this.getDirectionSelector(module, tile).directions();
+        var directions = this.getDirectionSelector(module, moduleSlot, tile).directions();
         var network = PipeNetwork.get(tile.getLevel());
         var equalityTypes = ItemFilter.getEqualityTypes(tile);
         // loop through filters to see which items to pull
@@ -51,11 +50,10 @@ public class RetrievalModuleItem extends ModuleItem {
                 var dest = tile.getAvailableDestination(directions, filtered, this.maxExtraction, true, this.preventOversending);
                 if (dest == null)
                     continue;
-                // TODO this seems like a bug, maybe where #235 is coming from: we create a variable called "remain" even though getAvailableDestination returns the amount *inserted*, not *remaining*
-                var remain = dest.getRight();
+                var toRequest = dest.getRight();
                 // are we already waiting for crafting results? If so, don't request those again
-                remain -= network.getCurrentlyCraftingAmount(tile.getBlockPos(), copy, true, equalityTypes);
-                if (network.requestItem(tile.getBlockPos(), dest.getLeft(), remain, equalityTypes).isEmpty())
+                toRequest -= network.getCurrentlyCraftingAmount(tile.getBlockPos(), filtered, true, equalityTypes);
+                if (network.requestItem(tile.getBlockPos(), dest.getLeft(), filtered, toRequest, equalityTypes) > 0)
                     break;
             }
         });
@@ -82,13 +80,13 @@ public class RetrievalModuleItem extends ModuleItem {
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack modul, int moduleSlote, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
-        return new RetrievalModuleContainer(Registry.retrievalModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player) {
+        return new RetrievalModuleContainer(Registry.retrievalModuleContainer, windowId, player, tile.getBlockPos(), moduleSlot);
     }
 
     @Override
     public ItemFilter getItemFilter(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
-        var filter = new ItemFilter(this.filterSlots, module, tile);
+        var filter = new ItemFilter(this.filterSlots, module, moduleSlot, tile);
         filter.canModifyWhitelist = false;
         filter.isWhitelist = true;
         return filter;
@@ -96,7 +94,7 @@ public class RetrievalModuleItem extends ModuleItem {
 
     @Override
     public DirectionSelector getDirectionSelector(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
-        return new DirectionSelector(module, tile);
+        return new DirectionSelector(module, moduleSlot, tile);
     }
 
 }

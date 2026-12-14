@@ -7,6 +7,7 @@ import mezz.jei.api.gui.builder.IClickableIngredientFactory;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.runtime.IClickableIngredient;
 import net.minecraft.client.renderer.Rect2i;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +39,7 @@ public class JEICraftingTerminalGuiElementHandler implements IGuiContainerHandle
             // Exposes ghost crafting ingredient when present
             if (containerScreen.getMenu().tile instanceof CraftingTerminalBlockEntity craftingTerminal) {
                 if (craftingTerminal.isGhostItem(curSlot.index - 1)) {
-                    var stack = craftingTerminal.ghostItems.getStackInSlot(curSlot.index - 1);
+                    var stack = ItemUtil.getStack(craftingTerminal.ghostItems, curSlot.index - 1);
                     return builder.createBuilder(stack).buildWithArea(curSlot.x, curSlot.y, 18, 18);
                 }
             }

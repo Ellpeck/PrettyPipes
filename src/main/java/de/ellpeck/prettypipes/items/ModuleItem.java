@@ -15,9 +15,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.apache.commons.lang3.tuple.Pair;
@@ -76,7 +73,7 @@ public abstract class ModuleItem extends Item implements IModule {
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player) {
         return null;
     }
 
@@ -91,17 +88,17 @@ public abstract class ModuleItem extends Item implements IModule {
     }
 
     @Override
-    public List<ItemStack> getAllCraftables(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
+    public List<ItemResource> getAllCraftables(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         return Collections.emptyList();
     }
 
     @Override
-    public int getCraftableAmount(ItemStack module, int moduleSlot, PipeBlockEntity tile, Consumer<ItemStack> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain) {
+    public int getCraftableAmount(ItemStack module, int moduleSlot, PipeBlockEntity tile, Consumer<ItemResource> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain) {
         return 0;
     }
 
     @Override
-    public Pair<Integer, Collection<ActiveCraft>> craft(ItemStack module, int moduleSlot, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain) {
+    public Pair<Integer, Collection<ActiveCraft>> craft(ItemStack module, int moduleSlot, PipeBlockEntity tile, BlockPos destPipe, Consumer<ItemResource> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain) {
         return Pair.of(0, List.of());
     }
 

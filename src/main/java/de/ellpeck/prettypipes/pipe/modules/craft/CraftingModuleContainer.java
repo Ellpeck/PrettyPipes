@@ -1,17 +1,17 @@
 package de.ellpeck.prettypipes.pipe.modules.craft;
 
-import de.ellpeck.prettypipes.Utility;
 import de.ellpeck.prettypipes.misc.FilterSlot;
 import de.ellpeck.prettypipes.pipe.containers.AbstractPipeContainer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 
 public class CraftingModuleContainer extends AbstractPipeContainer<CraftingModuleItem> {
 
-    public ItemStackHandler input;
-    public ItemStackHandler output;
+    public ItemStacksResourceHandler input;
+    public ItemStacksResourceHandler output;
     public boolean emitRedstone;
     public CraftingModuleItem.InsertionType insertionType;
     public boolean insertUnstacked;
@@ -28,28 +28,25 @@ public class CraftingModuleContainer extends AbstractPipeContainer<CraftingModul
         this.insertionType = contents.insertionType();
         this.insertUnstacked = contents.insertUnstacked();
 
-        this.input = Utility.copy(contents.input());
-        for (var i = 0; i < this.input.getSlots(); i++) {
-            this.addSlot(new FilterSlot(this.input, i, (176 - this.input.getSlots() * 18) / 2 + 1 + i % 9 * 18, 17 + 32 + i / 9 * 18, false) {
-                @Override
-                public void setChanged() {
-                    super.setChanged();
-                    CraftingModuleContainer.this.modified = true;
-                }
+        this.input = new ItemStacksResourceHandler(contents.input().copyToList()) {
+            @Override
+            protected void onContentsChanged(int index, ItemStack previousContents) {
+                super.onContentsChanged(index, previousContents);
+                CraftingModuleContainer.this.modified = true;
+            }
+        };
+        for (var i = 0; i < this.input.size(); i++)
+            this.addSlot(new FilterSlot(this.input, this.input::set, i, (176 - this.input.size() * 18) / 2 + 1 + i % 9 * 18, 17 + 32 + i / 9 * 18, false));
 
-            });
-        }
-
-        this.output = Utility.copy(contents.output());
-        for (var i = 0; i < this.output.getSlots(); i++) {
-            this.addSlot(new FilterSlot(this.output, i, (176 - this.output.getSlots() * 18) / 2 + 1 + i % 9 * 18, 85 + i / 9 * 18, false) {
-                @Override
-                public void setChanged() {
-                    super.setChanged();
-                    CraftingModuleContainer.this.modified = true;
-                }
-            });
-        }
+        this.output = new ItemStacksResourceHandler(contents.output().copyToList()) {
+            @Override
+            protected void onContentsChanged(int index, ItemStack previousContents) {
+                super.onContentsChanged(index, previousContents);
+                CraftingModuleContainer.this.modified = true;
+            }
+        };
+        for (var i = 0; i < this.output.size(); i++)
+            this.addSlot(new FilterSlot(this.output, this.output::set, i, (176 - this.output.size() * 18) / 2 + 1 + i % 9 * 18, 85 + i / 9 * 18, false));
     }
 
     @Override
@@ -57,7 +54,7 @@ public class CraftingModuleContainer extends AbstractPipeContainer<CraftingModul
         super.removed(playerIn);
         if (this.modified) {
             this.moduleStack.set(CraftingModuleItem.Contents.TYPE, new CraftingModuleItem.Contents(this.input, this.output, this.emitRedstone, this.insertionType, this.insertUnstacked));
-            this.tile.setChanged();
+            this.storeModuleStack();
         }
     }
 

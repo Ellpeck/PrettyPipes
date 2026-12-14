@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 public class PipeFrameEntity extends ItemFrame implements IEntityWithComplexSpawn {
 
@@ -54,7 +55,7 @@ public class PipeFrameEntity extends ItemFrame implements IEntityWithComplexSpaw
                 var stack = this.getItem();
                 if (!stack.isEmpty()) {
                     var items = network.getOrderedNetworkItems(node);
-                    var amount = items.stream().mapToInt(i -> i.getItemAmount(this.level(), stack)).sum();
+                    var amount = items.stream().mapToInt(i -> i.getExtractableAmount(this.level(), ItemResource.of(stack))).sum();
                     this.entityData.set(PipeFrameEntity.AMOUNT, amount);
                     return;
                 }

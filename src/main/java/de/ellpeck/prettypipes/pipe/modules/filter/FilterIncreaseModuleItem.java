@@ -28,13 +28,13 @@ public class FilterIncreaseModuleItem extends ModuleItem {
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
-        return new FilterIncreaseModuleContainer(Registry.filterIncreaseModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player) {
+        return new FilterIncreaseModuleContainer(Registry.filterIncreaseModuleContainer, windowId, player, tile.getBlockPos(), moduleSlot);
     }
 
     @Override
     public ItemFilter getItemFilter(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
-        var filter = new ItemFilter(27, module, tile);
+        var filter = new ItemFilter(27, module, moduleSlot, tile);
         filter.canModifyWhitelist = false;
         return filter;
     }

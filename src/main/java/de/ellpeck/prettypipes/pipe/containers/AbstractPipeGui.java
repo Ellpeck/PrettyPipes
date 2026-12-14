@@ -2,7 +2,6 @@ package de.ellpeck.prettypipes.pipe.containers;
 
 import de.ellpeck.prettypipes.PrettyPipes;
 import de.ellpeck.prettypipes.Registry;
-import de.ellpeck.prettypipes.items.IModule;
 import de.ellpeck.prettypipes.packets.PacketButton;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -15,7 +14,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +23,7 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
 
     protected static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(PrettyPipes.ID, "textures/gui/pipe.png");
     private final List<Tab> tabs = new ArrayList<>();
-    private final ItemStack[] lastItems = new ItemStack[this.menu.tile.modules.getSlots()];
+    private final ItemStack[] lastItems = new ItemStack[this.menu.tile.modules.size()];
 
     public AbstractPipeGui(T screenContainer, Inventory inv, Component titleIn) {
         super(screenContainer, inv, titleIn, 176, 171 + 32);
@@ -41,15 +40,18 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
         super.containerTick();
 
         var changed = false;
-        for (var i = 0; i < this.menu.tile.modules.getSlots(); i++) {
-            var stack = this.menu.tile.modules.getStackInSlot(i);
-            if (stack != this.lastItems[i]) {
-                this.lastItems[i] = stack;
+        var it = this.menu.tile.streamModules().iterator();
+        while (it.hasNext()) {
+            var m = it.next();
+            if (!ItemStack.isSameItemSameComponents(this.lastItems[m.getMiddle()], m.getLeft())) {
+                this.lastItems[m.getMiddle()] = m.getLeft();
                 changed = true;
             }
         }
-        if (changed)
+        if (changed) {
             this.initTabs();
+            System.out.println("CHANGED!");
+        }
     }
 
     @Override
@@ -70,7 +72,7 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
 
         // draw the slots since we're using a blank ui
         for (var slot : this.menu.slots) {
-            if (slot instanceof SlotItemHandler)
+            if (slot instanceof ResourceHandlerSlot)
                 graphics.blit(RenderPipelines.GUI_TEXTURED, AbstractPipeGui.TEXTURE, this.leftPos + slot.x - 1, this.topPos + slot.y - 1, 176, 62, 18, 18, 256, 256);
         }
     }
@@ -87,14 +89,10 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
     private void initTabs() {
         this.tabs.clear();
         this.tabs.add(new Tab(new ItemStack(Registry.pipeBlock), 0, -1));
-        for (var i = 0; i < this.menu.tile.modules.getSlots(); i++) {
-            var stack = this.menu.tile.modules.getStackInSlot(i);
-            if (stack.isEmpty())
-                continue;
-            var module = (IModule) stack.getItem();
-            if (module.hasContainer(stack, this.menu.tile))
-                this.tabs.add(new Tab(stack, this.tabs.size(), i));
-        }
+        this.menu.tile.streamModules().forEach(m -> {
+            if (m.getRight().hasContainer(m.getLeft(), m.getMiddle(), this.menu.tile))
+                this.tabs.add(new Tab(m.getLeft(), this.tabs.size(), m.getMiddle()));
+        });
     }
 
     private class Tab {
@@ -116,7 +114,7 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
             var v = 0;
             var height = 30;
             var itemOffset = 9;
-            if (this.index == AbstractPipeGui.this.menu.moduleIndex) {
+            if (this.index == AbstractPipeGui.this.menu.moduleSlot) {
                 y = 0;
                 v = 30;
                 height = 32;
@@ -133,7 +131,7 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
         }
 
         private boolean onClicked(double mouseX, double mouseY, int button) {
-            if (this.index == AbstractPipeGui.this.menu.moduleIndex)
+            if (this.index == AbstractPipeGui.this.menu.moduleSlot)
                 return false;
             if (button != 0)
                 return false;

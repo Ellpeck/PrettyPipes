@@ -28,12 +28,10 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.capabilities.BlockCapability;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.resource.Resource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.lang3.tuple.Triple;
 import org.jgrapht.ListenableGraph;
@@ -235,105 +233,106 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
         return true;
     }
 
-    public ItemStack requestItem(BlockPos destPipe, BlockPos destInventory, ItemStack stack, ItemEquality... equalityTypes) {
+    public int requestItem(BlockPos destPipe, BlockPos destInventory, ItemResource resource, int amount, ItemEquality... equalityTypes) {
         // check existing items
-        var remain = this.requestExistingItem(destPipe, destInventory, null, stack, equalityTypes);
-        if (remain.isEmpty())
-            return remain;
+        var extracted = this.requestExistingItem(destPipe, destInventory, null, resource, amount, equalityTypes);
+        if (extracted >= amount)
+            return extracted;
         // check craftable items
-        return this.requestCraftedItem(destPipe, null, remain, new Stack<>(), equalityTypes).getLeft();
+        return this.requestCraftedItem(destPipe, null, resource, amount - extracted, new Stack<>(), equalityTypes).getLeft();
     }
 
-    public Triple<List<NetworkLock>, ItemStack, Collection<ActiveCraft>> requestLocksAndStartCrafting(BlockPos destPipe, Collection<NetworkLocation> locations, Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain, ItemEquality... equalityTypes) {
+    public Triple<List<NetworkLock>, Integer, Collection<ActiveCraft>> requestLocksAndStartCrafting(BlockPos destPipe, Collection<NetworkLocation> locations, Consumer<ItemResource> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain, ItemEquality... equalityTypes) {
         List<NetworkLock> requests = new ArrayList<>();
-        var remain = stack.copy();
+        var requested = 0;
         // check for existing items
         for (var location : locations) {
-            var amount = location.getItemAmount(this.level, stack, equalityTypes);
-            if (amount <= 0)
+            var available = location.getExtractableAmount(this.level, resource, equalityTypes);
+            if (available <= 0)
                 continue;
-            amount -= this.getLockedAmount(location.getPos(), stack, null, equalityTypes);
-            if (amount > 0) {
-                if (remain.getCount() < amount)
-                    amount = remain.getCount();
-                remain.shrink(amount);
-                while (amount > 0) {
-                    var copy = stack.copy();
-                    copy.setCount(Math.min(stack.getMaxStackSize(), amount));
-                    var lock = new NetworkLock(location, copy);
-                    this.createNetworkLock(lock);
-                    requests.add(lock);
-                    amount -= copy.getCount();
-                }
-                if (remain.isEmpty())
-                    break;
-            }
+            available -= this.getLockedAmount(location.getPos(), resource, null, equalityTypes);
+            if (available <= 0)
+                continue;
+            var lock = new NetworkLock(location, resource, Math.min(amount - requested, available));
+            this.createNetworkLock(lock);
+            requests.add(lock);
+            requested += lock.amount;
+            if (requested >= amount)
+                break;
         }
-        if (!remain.isEmpty()) {
+        if (requested < amount) {
             // check for craftable items
-            var started = this.requestCraftedItem(destPipe, unavailableConsumer, remain, dependencyChain, equalityTypes);
-            return Triple.of(requests, started.getLeft(), started.getRight());
+            var started = this.requestCraftedItem(destPipe, unavailableConsumer, resource, amount - requested, dependencyChain, equalityTypes);
+            return Triple.of(requests, requested + started.getLeft(), started.getRight());
         } else {
-            return Triple.of(requests, remain, List.of());
+            return Triple.of(requests, requested, List.of());
         }
     }
 
-    public Pair<ItemStack, Collection<ActiveCraft>> requestCraftedItem(BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain, ItemEquality... equalityTypes) {
+    public Pair<Integer, Collection<ActiveCraft>> requestCraftedItem(BlockPos destPipe, Consumer<ItemResource> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain, ItemEquality... equalityTypes) {
+        var requested = 0;
         var crafts = new ArrayList<ActiveCraft>();
         for (var craftable : this.getAllCraftables(destPipe)) {
-            if (!ItemEquality.compareItems(this.level.registryAccess(), craftable.getRight(), resource, equalityTypes))
+            if (!ItemEquality.compare(this.level.registryAccess(), craftable.getRight(), resource, equalityTypes))
                 continue;
             var pipe = this.getPipe(craftable.getLeft());
             if (pipe == null)
                 continue;
-            var started = pipe.craft(destPipe, unavailableConsumer, stack, dependencyChain);
-            stack = started.getLeft();
+            var started = pipe.craft(destPipe, unavailableConsumer, resource, amount - requested, dependencyChain);
+            requested += started.getLeft();
             crafts.addAll(started.getRight());
-            if (stack.isEmpty())
+            if (requested >= amount)
                 break;
         }
-        return Pair.of(stack, crafts);
+        return Pair.of(requested, crafts);
     }
 
-    public ItemStack requestExistingItem(BlockPos destPipe, BlockPos destInventory, NetworkLock ignoredLock, ItemStack stack, ItemEquality... equalityTypes) {
-        var remain = stack.copy();
+    public int requestExistingItem(BlockPos destPipe, BlockPos destInventory, NetworkLock ignoredLock, ItemResource resource, int amount, ItemEquality... equalityTypes) {
+        var requested = 0;
         for (var location : this.getOrderedNetworkItems(destPipe)) {
-            remain = this.requestExistingItem(location, destPipe, destInventory, ignoredLock, remain, equalityTypes);
-            if (remain.isEmpty())
-                return remain;
+            requested += this.requestExistingItem(location, destPipe, destInventory, ignoredLock, resource, amount - requested, equalityTypes);
+            if (requested >= amount)
+                break;
         }
-        return remain;
+        return requested;
     }
 
-    public ItemStack requestExistingItem(NetworkLocation location, BlockPos destPipe, BlockPos destInventory, NetworkLock ignoredLock, ItemStack stack, ItemEquality... equalityTypes) {
-        return this.requestExistingItem(location, destPipe, destInventory, ignoredLock, PipeItem::new, stack, equalityTypes);
+    public int requestExistingItem(NetworkLocation location, BlockPos destPipe, BlockPos destInventory, NetworkLock ignoredLock, ItemResource resource, int amount, ItemEquality... equalityTypes) {
+        return this.requestExistingItem(location, destPipe, destInventory, ignoredLock, PipeItem::new, resource, amount, equalityTypes);
     }
 
-    public ItemStack requestExistingItem(NetworkLocation location, BlockPos destPipe, BlockPos destInventory, NetworkLock ignoredLock, BiFunction<ItemStack, Float, IPipeItem> itemSupplier, ItemStack stack, ItemEquality... equalityTypes) {
+    public int requestExistingItem(NetworkLocation location, BlockPos destPipe, BlockPos destInventory, NetworkLock ignoredLock, BiFunction<ItemStack, Float, IPipeItem> itemSupplier, ItemResource resource, int amount, ItemEquality... equalityTypes) {
         if (location.getPos().equals(destInventory))
-            return stack;
+            return 0;
+        var available = location.getExtractableAmount(this.level, resource, equalityTypes);
+        if (available <= 0)
+            return 0;
         // make sure we don't pull any locked items
-        var available = location.getItemAmount(this.level, stack, equalityTypes);
+        available -= this.getLockedAmount(location.getPos(), resource, ignoredLock, equalityTypes);
         if (available <= 0)
-            return stack;
-        available -= this.getLockedAmount(location.getPos(), stack, ignoredLock, equalityTypes);
-        if (available <= 0)
-            return stack;
-        var toExtract = Math.min(stack.getCount(), available);
+            return 0;
+        var toExtract = Math.min(amount, available);
         var extractedSoFar = 0;
-        for (int slot : location.getStackSlots(this.level, stack, equalityTypes)) {
+        var it = location.getMatchingItems(this.level, resource, equalityTypes).iterator();
+        while (it.hasNext()) {
+            var itemToExtract = it.next();
             // try to extract from that location's inventory and send the item
             var handler = location.getItemHandler(this.level);
-            var extracted = handler.extractItem(slot, toExtract - extractedSoFar, true);
-            if (this.routeItemToLocation(location.pipePos, location.getPos(), destPipe, destInventory, extracted, speed -> itemSupplier.apply(extracted, speed))) {
-                handler.extractItem(slot, extracted.getCount(), false);
-                extractedSoFar += extracted.getCount();
+            int extracted;
+            try (var transaction = Transaction.openRoot()) {
+                extracted = handler.extract(itemToExtract.getKey(), toExtract - extractedSoFar, transaction);
+            }
+            if (extracted > 0 && this.routeItemToLocation(location.pipePos, location.getPos(), destPipe, destInventory, extracted, speed -> itemSupplier.apply(itemToExtract.getKey().toStack(extracted), speed))) {
+                try (var transaction = Transaction.openRoot()) {
+                    handler.extract(itemToExtract.getKey(), extracted, transaction);
+                    transaction.commit();
+                }
+                extractedSoFar += extracted;
                 if (extractedSoFar >= toExtract)
                     break;
             }
         }
-        // we reduce the amount by what we managed to extract & insert in the for loop, so the amount down here will be what we couldn't
-        return stack.copyWithCount(stack.getCount() - extractedSoFar);
+        return extractedSoFar;
     }
 
     public PipeBlockEntity getPipe(BlockPos pos) {
@@ -359,16 +358,16 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
             for (var craft : pipe.getActiveCrafts()) {
                 if (!includeCanceled && craft.canceled)
                     continue;
-                if (craft.resultStackRemain.isEmpty())
+                if (craft.resultLeftToDeliver <= 0)
                     continue;
                 // add up all the items that should go to the same location
                 var existing = items.stream()
-                    .filter(s -> s.getLeft().equals(craft.resultDestPipe) && ItemEquality.compareItems(this.level.registryAccess(), s.getRight(), craft.resultStackRemain, equalityTypes))
+                    .filter(s -> s.getLeft().equals(craft.resultDestPipe) && ItemEquality.compare(this.level.registryAccess(), ItemResource.of(s.getRight()), craft.result, equalityTypes))
                     .findFirst();
                 if (existing.isPresent()) {
-                    existing.get().getRight().grow(craft.resultStackRemain.getCount());
+                    existing.get().getRight().grow(craft.resultLeftToDeliver);
                 } else {
-                    items.add(Pair.of(craft.resultDestPipe, craft.resultStackRemain.copy()));
+                    items.add(Pair.of(craft.resultDestPipe, craft.result.toStack(craft.resultLeftToDeliver)));
                 }
             }
         }
@@ -376,17 +375,17 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
         return items;
     }
 
-    public int getCurrentlyCraftingAmount(BlockPos destNode, ItemStack stack, boolean includeCanceled, ItemEquality... equalityTypes) {
+    public int getCurrentlyCraftingAmount(BlockPos destNode, ItemResource resource, boolean includeCanceled, ItemEquality... equalityTypes) {
         return this.getCurrentlyCrafting(destNode, includeCanceled).stream()
-            .filter(p -> p.getLeft().equals(destNode) && ItemEquality.compareItems(this.level.registryAccess(), p.getRight(), stack, equalityTypes))
+            .filter(p -> p.getLeft().equals(destNode) && ItemEquality.compare(this.level.registryAccess(), ItemResource.of(p.getRight()), resource, equalityTypes))
             .mapToInt(p -> p.getRight().getCount()).sum();
     }
 
-    public List<Pair<BlockPos, ItemStack>> getAllCraftables(BlockPos node) {
+    public List<Pair<BlockPos, ItemResource>> getAllCraftables(BlockPos node) {
         if (!this.isNode(node))
             return Collections.emptyList();
         this.startProfile("get_all_craftables");
-        List<Pair<BlockPos, ItemStack>> craftables = new ArrayList<>();
+        List<Pair<BlockPos, ItemResource>> craftables = new ArrayList<>();
         for (var dest : this.getOrderedNetworkNodes(node)) {
             if (!this.level.isLoaded(dest))
                 continue;
@@ -398,16 +397,16 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
         return craftables;
     }
 
-    public int getCraftableAmount(BlockPos node, Consumer<ItemStack> unavailableConsumer, ItemStack stack, Stack<ItemStack> dependencyChain, ItemEquality... equalityTypes) {
+    public int getCraftableAmount(BlockPos node, Consumer<ItemResource> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain, ItemEquality... equalityTypes) {
         var total = 0;
         for (var pair : this.getAllCraftables(node)) {
-            if (!ItemEquality.compareItems(this.level.registryAccess(), pair.getRight(), stack, equalityTypes))
+            if (!ItemEquality.compare(this.level.registryAccess(), pair.getRight(), resource, equalityTypes))
                 continue;
             if (!this.level.isLoaded(pair.getLeft()))
                 continue;
             var pipe = this.getPipe(pair.getLeft());
             if (pipe != null)
-                total += pipe.getCraftableAmount(unavailableConsumer, stack, dependencyChain);
+                total += pipe.getCraftableAmount(unavailableConsumer, resource, dependencyChain);
         }
         return total;
     }
@@ -416,7 +415,7 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
         if (!this.isNode(node))
             return Collections.emptyList();
         this.startProfile("get_network_items");
-        var ret = new LinkedHashMap<IItemHandler, NetworkLocation>();
+        var ret = new LinkedHashMap<ResourceHandler<ItemResource>, NetworkLocation>();
         for (var dest : this.getOrderedNetworkNodes(node)) {
             if (!this.level.isLoaded(dest))
                 continue;
@@ -429,7 +428,7 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
                 if (ret.containsKey(handler))
                     continue;
                 var location = new NetworkLocation(dest, dir);
-                if (!location.isEmpty(this.level))
+                if (!location.getAllItems(this.level).isEmpty())
                     ret.put(handler, location);
             }
         }
@@ -449,10 +448,10 @@ public class PipeNetwork extends SavedData implements GraphListener<BlockPos, Ne
         return this.networkLocks.get(pos);
     }
 
-    public int getLockedAmount(BlockPos pos, ItemStack stack, NetworkLock ignoredLock, ItemEquality... equalityTypes) {
+    public int getLockedAmount(BlockPos pos, ItemResource resource, NetworkLock ignoredLock, ItemEquality... equalityTypes) {
         return this.getNetworkLocks(pos).stream()
-            .filter(l -> !l.equals(ignoredLock) && ItemEquality.compareItems(this.level.registryAccess(), l.stack, stack, equalityTypes))
-            .mapToInt(l -> l.stack.getCount()).sum();
+            .filter(l -> !l.equals(ignoredLock) && ItemEquality.compare(this.level.registryAccess(), l.resource, resource, equalityTypes))
+            .mapToInt(l -> l.amount).sum();
     }
 
     private void refreshNode(BlockPos pos, BlockState state) {

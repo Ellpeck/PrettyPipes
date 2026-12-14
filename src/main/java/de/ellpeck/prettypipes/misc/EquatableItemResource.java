@@ -10,7 +10,7 @@ public record EquatableItemResource(HolderLookup.Provider provider, ItemResource
 
     public boolean equals(Object o) {
         if (o instanceof EquatableItemResource other)
-            return Arrays.equals(this.equalityTypes, other.equalityTypes) && ItemEquality.compareItems(this.provider, this.resource, other.resource, this.equalityTypes);
+            return Arrays.equals(this.equalityTypes, other.equalityTypes) && ItemEquality.compare(this.provider, this.resource, other.resource, this.equalityTypes);
         return false;
     }
 

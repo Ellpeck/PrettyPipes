@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -44,7 +44,7 @@ public class CraftingModuleTransferHandler implements IUniversalRecipeTransferHa
             var remain = allIngredients.getFirst().copy();
             var toAdd = entry.getRole() == RecipeIngredientRole.INPUT ? inputs : outputs;
             var lastAdded = toAdd.isEmpty() ? ItemStack.EMPTY : toAdd.getLast();
-            if (ItemEquality.compareItems(player.level().registryAccess(), lastAdded, remain)) {
+            if (ItemEquality.compare(player.level().registryAccess(), ItemResource.of(lastAdded), ItemResource.of(remain))) {
                 var fits = Math.min(lastAdded.getMaxStackSize() - lastAdded.getCount(), remain.getCount());
                 lastAdded.grow(fits);
                 remain.shrink(fits);

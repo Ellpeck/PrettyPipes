@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 public class ExtractionModuleItem extends ModuleItem {
 
@@ -36,22 +37,29 @@ public class ExtractionModuleItem extends ModuleItem {
     public void tick(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
         if (!tile.shouldWorkNow(this.speed) || !tile.canWork())
             return;
-        var filter = this.getItemFilter(module, tile);
-        var dirSelector = this.getDirectionSelector(module, tile);
+        var filter = this.getItemFilter(module, moduleSlot, tile);
+        var dirSelector = this.getDirectionSelector(module, moduleSlot, tile);
         for (var dir : dirSelector.directions()) {
             var handler = tile.getItemHandler(dir);
             if (handler == null)
                 continue;
             var network = PipeNetwork.get(tile.getLevel());
-            for (var j = 0; j < handler.getSlots(); j++) {
-                var stack = handler.extractItem(j, this.maxExtraction, true);
-                if (stack.isEmpty())
+            for (var i = 0; i < handler.size(); i++) {
+                var resource = handler.getResource(i);
+                if (!filter.isAllowed(resource, dir))
                     continue;
-                if (!filter.isAllowed(stack, dir))
+                int canExtract;
+                try (var transaction = Transaction.openRoot()) {
+                    canExtract = handler.extract(resource, this.maxExtraction, transaction);
+                }
+                if (canExtract <= 0)
                     continue;
-                var remain = network.routeItem(tile.getBlockPos(), tile.getBlockPos().relative(dir), stack, this.preventOversending);
-                if (remain.getCount() != stack.getCount()) {
-                    handler.extractItem(j, stack.getCount() - remain.getCount(), false);
+                var routed = network.routeItem(tile.getBlockPos(), tile.getBlockPos().relative(dir), resource, canExtract, this.preventOversending);
+                if (routed > 0) {
+                    try (var transaction = Transaction.openRoot()) {
+                        handler.extract(i, resource, routed, transaction);
+                        transaction.commit();
+                    }
                     return;
                 }
             }
@@ -60,12 +68,12 @@ public class ExtractionModuleItem extends ModuleItem {
 
     @Override
     public boolean canNetworkSee(ItemStack module, int moduleSlot, PipeBlockEntity tile, Direction direction, ResourceHandler<ItemResource> handler) {
-        return !this.getDirectionSelector(module, tile).has(direction);
+        return !this.getDirectionSelector(module, moduleSlot, tile).has(direction);
     }
 
     @Override
-    public boolean canAcceptItem(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemResource resource, Direction direction, ResourceHandler<ItemResource> destination) {
-        return !this.getDirectionSelector(module, tile).has(direction);
+    public boolean canAcceptItem(ItemStack module, int moduleSlot, PipeBlockEntity tile, ItemResource resource, int amount, Direction direction, ResourceHandler<ItemResource> destination) {
+        return !this.getDirectionSelector(module, moduleSlot, tile).has(direction);
     }
 
     @Override
@@ -79,18 +87,18 @@ public class ExtractionModuleItem extends ModuleItem {
     }
 
     @Override
-    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player, int moduleIndex) {
-        return new ExtractionModuleContainer(Registry.extractionModuleContainer, windowId, player, tile.getBlockPos(), moduleIndex);
+    public AbstractPipeContainer<?> getContainer(ItemStack module, int moduleSlot, PipeBlockEntity tile, int windowId, Inventory inv, Player player) {
+        return new ExtractionModuleContainer(Registry.extractionModuleContainer, windowId, player, tile.getBlockPos(), moduleSlot);
     }
 
     @Override
     public ItemFilter getItemFilter(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
-        return new ItemFilter(this.filterSlots, module, tile);
+        return new ItemFilter(this.filterSlots, module, moduleSlot, tile);
     }
 
     @Override
     public DirectionSelector getDirectionSelector(ItemStack module, int moduleSlot, PipeBlockEntity tile) {
-        return new DirectionSelector(module, tile);
+        return new DirectionSelector(module, moduleSlot, tile);
     }
 
 }

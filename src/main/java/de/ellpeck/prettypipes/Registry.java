@@ -79,6 +79,7 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.apache.commons.lang3.function.TriFunction;
 
 import java.util.Comparator;
@@ -238,8 +239,8 @@ public final class Registry {
         var type = (MenuType<T>) IMenuTypeExtension.create((windowId, inv, data) -> {
             var tile = Utility.getBlockEntity(PipeBlockEntity.class, inv.player.level(), data.readBlockPos());
             var moduleIndex = data.readInt();
-            var moduleStack = tile.modules.getStackInSlot(moduleIndex);
-            return ((IModule) moduleStack.getItem()).getContainer(moduleStack, tile, windowId, inv, inv.player, moduleIndex);
+            var moduleStack = ItemUtil.getStack(tile.modules, moduleIndex);
+            return ((IModule) moduleStack.getItem()).getContainer(moduleStack, moduleIndex, tile, windowId, inv, inv.player);
         });
         helper.register(Identifier.fromNamespaceAndPath(PrettyPipes.ID, name), type);
         return type;

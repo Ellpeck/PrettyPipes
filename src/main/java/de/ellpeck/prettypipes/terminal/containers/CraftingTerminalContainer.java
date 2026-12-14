@@ -13,6 +13,7 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.apache.commons.lang3.tuple.Pair;
 
 import javax.annotation.Nullable;
@@ -69,11 +70,11 @@ public class CraftingTerminalContainer extends ItemTerminalContainer {
             var ghostItems = this.getTile().ghostItems;
             if (slot.container == this.craftInventory && !slot.hasItem()) {
                 if (containerInput == ContainerInput.PICKUP) {
-                    ghostItems.setStackInSlot(slot.getSlotIndex(), ItemStack.EMPTY);
+                    ghostItems.set(slot.getSlotIndex(), ItemResource.EMPTY, 0);
                 } else if (containerInput == ContainerInput.QUICK_MOVE) {
                     // clear the entire grid when holding shift
-                    for (var i = 0; i < ghostItems.getSlots(); i++)
-                        ghostItems.setStackInSlot(i, ItemStack.EMPTY);
+                    for (var i = 0; i < ghostItems.size(); i++)
+                        ghostItems.set(i, ItemResource.EMPTY, 0);
                 }
             }
         }
@@ -94,7 +95,7 @@ public class CraftingTerminalContainer extends ItemTerminalContainer {
             if (optional.isPresent()) {
                 var recipeholder = optional.get();
                 var craftingrecipe = recipeholder.value();
-                if ( resultSlots.setRecipeUsed(serverplayer, recipeholder)){
+                if (resultSlots.setRecipeUsed(serverplayer, recipeholder)) {
                     var itemstack1 = craftingrecipe.assemble(craftinginput);
                     if (itemstack1.isItemEnabled(level.enabledFeatures())) {
                         itemstack = itemstack1;

@@ -2,6 +2,8 @@ package de.ellpeck.prettypipes.network;
 
 import de.ellpeck.prettypipes.misc.EquatableItemResource;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,8 +19,8 @@ public class NetworkItem {
         this.item = item;
     }
 
-    public void add(NetworkLocation location, ItemStack stack) {
-        this.amount += stack.getCount();
+    public void add(NetworkLocation location, int amount) {
+        this.amount += amount;
         if (!this.locations.contains(location))
             this.locations.add(location);
     }
@@ -27,9 +29,11 @@ public class NetworkItem {
         return this.locations;
     }
 
+    public Pair<ItemResource, Integer> asResource() {
+        return Pair.of(this.item.resource(), this.amount);
+    }
+
     public ItemStack asStack() {
-        var stack = this.item.resource().copy();
-        stack.setCount(this.amount);
-        return stack;
+        return this.item.resource().toStack(this.amount);
     }
 }

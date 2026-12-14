@@ -43,6 +43,7 @@ import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.lang3.tuple.Triple;
@@ -268,13 +269,13 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
         return this.streamModules().allMatch(m -> m.getRight().canPipeWork(m.getLeft(), m.getMiddle(), this));
     }
 
-    public List<ItemStack> getAllCraftables() {
+    public List<ItemResource> getAllCraftables() {
         return this.streamModules()
             .flatMap(m -> m.getRight().getAllCraftables(m.getLeft(), m.getMiddle(), this).stream())
             .collect(Collectors.toList());
     }
 
-    public int getCraftableAmount(Consumer<ItemStack> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain) {
+    public int getCraftableAmount(Consumer<ItemResource> unavailableConsumer, ItemResource resource, Stack<ItemStack> dependencyChain) {
         var total = 0;
         var modules = this.streamModules().iterator();
         while (modules.hasNext()) {
@@ -289,7 +290,7 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
         return total;
     }
 
-    public Pair<Integer, Collection<ActiveCraft>> craft(BlockPos destPipe, Consumer<ItemStack> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain) {
+    public Pair<Integer, Collection<ActiveCraft>> craft(BlockPos destPipe, Consumer<ItemResource> unavailableConsumer, ItemResource resource, int amount, Stack<ItemStack> dependencyChain) {
         var crafts = new ArrayList<ActiveCraft>();
         var modules = this.streamModules().iterator();
         var crafted = 0;
@@ -336,9 +337,9 @@ public class PipeBlockEntity extends BlockEntity implements MenuProvider, IPipeC
     public Stream<Triple<ItemStack, Integer, IModule>> streamModules() {
         Stream.Builder<Triple<ItemStack, Integer, IModule>> builder = Stream.builder();
         for (var i = 0; i < this.modules.size(); i++) {
-            var resource = this.modules.getResource(i);
-            if (!resource.isEmpty() && resource.getItem() instanceof IModule module)
-                builder.accept(Triple.of(resource.toStack(), i, module));
+            var stack = ItemUtil.getStack(this.modules, i);
+            if (!stack.isEmpty() && stack.getItem() instanceof IModule module)
+                builder.accept(Triple.of(stack, i, module));
         }
         return builder.build();
     }

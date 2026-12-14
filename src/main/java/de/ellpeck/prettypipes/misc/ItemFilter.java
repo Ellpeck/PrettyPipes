@@ -17,12 +17,10 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,11 +35,12 @@ public class ItemFilter {
     public boolean canModifyWhitelist = true;
 
     private final ItemStack stack;
+    private final int moduleSlot;
     private final PipeBlockEntity pipe;
 
     private boolean modified;
 
-    public ItemFilter(int size, ItemStack stack, PipeBlockEntity pipe) {
+    public ItemFilter(int size, ItemStack stack, int moduleSlot, PipeBlockEntity pipe) {
         this.content = new ItemStacksResourceHandler(size) {
             @Override
             protected void onContentsChanged(int index, ItemStack previousContents) {
@@ -49,6 +48,7 @@ public class ItemFilter {
             }
         };
         this.stack = stack;
+        this.moduleSlot = moduleSlot;
         this.pipe = pipe;
         this.load();
     }
@@ -56,7 +56,7 @@ public class ItemFilter {
     public List<Slot> getSlots(int x, int y) {
         List<Slot> slots = new ArrayList<>();
         for (var i = 0; i < this.content.size(); i++)
-            slots.add(new FilterSlot(this.content, i, x + i % 9 * 18, y + i / 9 * 18, true));
+            slots.add(new FilterSlot(this.content, this.content::set, i, x + i % 9 * 18, y + i / 9 * 18, true));
         return slots;
     }
 
@@ -90,18 +90,19 @@ public class ItemFilter {
                 var handler = this.pipe.getItemHandler(direction);
                 if (handler == null)
                     continue;
-                for (var i = 0; i < handler.getSlots(); i++) {
-                    var stack = handler.getStackInSlot(i);
-                    if (stack.isEmpty() || this.isFiltered(stack, null))
+                for (var i = 0; i < handler.size(); i++) {
+                    var resource = handler.getResource(i);
+                    if (resource.isEmpty() || this.isFiltered(resource, null))
                         continue;
-                    var copy = stack.copy();
-                    copy.setCount(1);
                     // try inserting into ourselves and any filter increase modifiers
                     for (var filter : filters) {
-                        if (ItemHandlerHelper.insertItem(filter.content, copy, false).isEmpty()) {
-                            changed = true;
-                            filter.save();
-                            break;
+                        try (var transaction = Transaction.openRoot()) {
+                            if (ResourceHandlerUtil.insertStacking(filter.content, resource, 1, transaction) > 0) {
+                                transaction.commit();
+                                changed = true;
+                                filter.save();
+                                break;
+                            }
                         }
                     }
                 }
@@ -119,11 +120,11 @@ public class ItemFilter {
         var types = ItemFilter.getEqualityTypes(this.pipe);
         // also check if any filter increase modules have the item we need
         for (var handler : this.pipe.getFilters(direction)) {
-            for (var i = 0; i < handler.content.getSlots(); i++) {
-                var filter = handler.content.getStackInSlot(i);
+            for (var i = 0; i < handler.content.size(); i++) {
+                var filter = handler.content.getResource(i);
                 if (filter.isEmpty())
                     continue;
-                if (ItemEquality.compareItems(this.pipe.getLevel().registryAccess(), stack, filter, types))
+                if (ItemEquality.compare(this.pipe.getLevel().registryAccess(), resource, filter, types))
                     return true;
             }
         }
@@ -133,7 +134,7 @@ public class ItemFilter {
     public void save() {
         if (this.modified) {
             this.stack.set(Data.TYPE, new Data(this.content, this.isWhitelist));
-            this.pipe.setChanged();
+            this.pipe.modules.set(this.moduleSlot, ItemResource.of(this.stack), this.stack.count());
             this.modified = false;
         }
     }
@@ -141,7 +142,8 @@ public class ItemFilter {
     public void load() {
         var content = this.stack.get(Data.TYPE);
         if (content != null) {
-            Utility.copyInto(content.items, this.content);
+            for (var i = 0; i < this.content.size(); i++)
+                this.content.set(i, content.items.getResource(i), content.items.getAmountAsInt(i));
             this.isWhitelist = content.whitelist;
         }
     }
@@ -162,10 +164,10 @@ public class ItemFilter {
 
     }
 
-    public record Data(ItemStackHandler items, boolean whitelist) {
+    public record Data(ItemStacksResourceHandler items, boolean whitelist) {
 
         public static final Codec<Data> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Utility.ITEM_STACK_HANDLER_CODEC.fieldOf("items").forGetter(f -> f.items),
+            Utility.ITEM_STACKS_RESOURCE_HANDLER_CODEC.fieldOf("items").forGetter(f -> f.items),
             Codec.BOOL.fieldOf("whitelist").forGetter(f -> f.whitelist)
         ).apply(i, Data::new));
         public static final DataComponentType<Data> TYPE = DataComponentType.<Data>builder().persistent(Data.CODEC).cacheEncoding().build();

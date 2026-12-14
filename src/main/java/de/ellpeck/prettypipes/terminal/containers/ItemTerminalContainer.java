@@ -8,7 +8,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import org.apache.commons.lang3.tuple.Pair;
 
 import javax.annotation.Nullable;
@@ -34,9 +34,9 @@ public class ItemTerminalContainer extends AbstractContainerMenu {
     protected void addOwnSlots(Player player) {
         var off = this.getSlotXOffset();
         for (var i = 0; i < 6; i++)
-            this.addSlot(new SlotItemHandler(this.tile.items, i, 8 + off + i % 3 * 18, 102 + i / 3 * 18));
+            this.addSlot(new ResourceHandlerSlot(this.tile.items, this.tile.items::set, i, 8 + off + i % 3 * 18, 102 + i / 3 * 18));
         for (var i = 0; i < 6; i++)
-            this.addSlot(new SlotItemHandler(this.tile.items, i + 6, 116 + off + i % 3 * 18, 102 + i / 3 * 18));
+            this.addSlot(new ResourceHandlerSlot(this.tile.items, this.tile.items::set, i + 6, 116 + off + i % 3 * 18, 102 + i / 3 * 18));
     }
 
     protected int getSlotXOffset() {

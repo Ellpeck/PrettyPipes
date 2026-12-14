@@ -37,7 +37,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.apache.commons.lang3.mutable.MutableObject;
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -86,10 +87,12 @@ public class PipeBlock extends BaseEntityBlock implements SimpleWaterloggedBlock
             return InteractionResult.PASS;
         var stack = player.getItemInHand(handIn);
         if (stack.getItem() instanceof IModule) {
-            var copy = stack.copy();
-            copy.setCount(1);
-            var remain = ItemHandlerHelper.insertItem(tile.modules, copy, false);
-            if (remain.isEmpty()) {
+            int inserted;
+            try (var transaction = Transaction.openRoot()) {
+                inserted = tile.modules.insert(ItemResource.of(stack), 1, transaction);
+                transaction.commit();
+            }
+            if (inserted > 0) {
                 stack.shrink(1);
                 return InteractionResult.SUCCESS;
             }

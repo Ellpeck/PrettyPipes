@@ -1,14 +1,12 @@
 package de.ellpeck.prettypipes;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -20,19 +18,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.transfer.item.ItemStackResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.stream.IntStream;
 
 @SuppressWarnings("ALL")
 public final class Utility {
+
+    public static final Codec<ItemStacksResourceHandler> ITEM_STACKS_RESOURCE_HANDLER_CODEC = NonNullList.codecOf(ItemStack.CODEC).xmap(l -> new ItemStacksResourceHandler(l), h -> h.copyToList());
 
     public static <T extends BlockEntity> T getBlockEntity(Class<T> type, BlockGetter world, BlockPos pos) {
         var tile = world.getBlockEntity(pos);
@@ -112,18 +108,6 @@ public final class Utility {
         var packet = ClientboundBlockEntityDataPacket.create(tile, BlockEntity::saveWithoutMetadata);
         for (var e : entities)
             e.connection.send(packet);
-    }
-
-    public static void copyInto(ItemStackHandler handler, ItemStackHandler dest) {
-        dest.setSize(handler.getSlots());
-        for (var i = 0; i < handler.getSlots(); i++)
-            dest.setStackInSlot(i, handler.getStackInSlot(i).copy());
-    }
-
-    public static ItemStackHandler copy(ItemStackHandler handler) {
-        var ret = new ItemStackHandler();
-        copyInto(handler, ret);
-        return ret;
     }
 
     public interface IMergeItemStack {

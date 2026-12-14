@@ -4,7 +4,7 @@ import de.ellpeck.prettypipes.items.IModule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 
 import javax.annotation.Nullable;
 
@@ -17,6 +17,6 @@ public class MainPipeContainer extends AbstractPipeContainer<IModule> {
     @Override
     protected void addSlots() {
         for (var i = 0; i < 3; i++)
-            this.addSlot(new SlotItemHandler(this.tile.modules, i, 62 + i * 18, 17 + 32));
+            this.addSlot(new ResourceHandlerSlot(this.tile.modules, this.tile.modules::set, i, 62 + i * 18, 17 + 32));
     }
 }

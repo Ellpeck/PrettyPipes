@@ -16,7 +16,7 @@ public class FilterIncreaseModuleContainer extends AbstractPipeContainer<FilterI
 
     @Override
     protected void addSlots() {
-        this.filter = this.module.getItemFilter(this.moduleStack, this.tile);
+        this.filter = this.module.getItemFilter(this.moduleStack, this.moduleSlot, this.tile);
         for (var slot : this.filter.getSlots(8, 49))
             this.addSlot(slot);
     }
