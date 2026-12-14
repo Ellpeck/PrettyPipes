@@ -77,7 +77,7 @@ public class JEIPrettyPipesPlugin implements IModPlugin {
         if (!(screen instanceof ItemTerminalGui terminal))
             return;
         var sync = PlayerPrefs.get().syncJei;
-        this.jeiSyncButton.setMessage(Component.literal((sync ? ChatFormatting.GREEN : ChatFormatting.RED) + "J"));
+        this.jeiSyncButton.setMessage(Component.literal((sync ? "§2" : "§4§m") + "J"));
         if (this.jeiSyncButton.isHovered())
             event.getGuiGraphics().setTooltipForNextFrame(terminal.getMinecraft().font, Component.translatable("info." + PrettyPipes.ID + ".sync_jei." + (sync ? "on" : "off")), event.getMouseX(), event.getMouseY());
     }
