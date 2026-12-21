@@ -38,6 +38,8 @@ public class CraftingModuleTransferHandler implements IUniversalRecipeTransferHa
         var inputs = new ArrayList<ItemStack>();
         var outputs = new ArrayList<ItemStack>();
         for (var entry : recipeSlots.getSlotViews()) {
+            if (entry.getRole() == RecipeIngredientRole.RENDER_ONLY)
+                continue;
             var allIngredients = entry.getIngredients(VanillaTypes.ITEM_STACK).toList();
             if (allIngredients.isEmpty())
                 continue;
