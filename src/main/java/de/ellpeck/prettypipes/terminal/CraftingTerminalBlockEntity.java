@@ -99,7 +99,7 @@ public class CraftingTerminalBlockEntity extends ItemTerminalBlockEntity {
                     }
                 }
             }
-            this.ghostItems.set(i, toSet, 1);
+            this.ghostItems.set(i, toSet, toSet.isEmpty() ? 0 : 1);
         }
 
         if (!this.level.isClientSide()) {
