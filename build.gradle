@@ -62,12 +62,6 @@ runs {
         systemProperty 'forge.logging.console.level', 'info'
 
         modSource project.sourceSets.main
-
-        dependencies {
-            runtime "org.jgrapht:jgrapht-core:${jgt_version}"
-            runtime "org.jheaps:jheaps:${jheaps_version}"
-            runtime "org.apfloat:apfloat:${apfloat_version}"
-        }
     }
 
     client {
