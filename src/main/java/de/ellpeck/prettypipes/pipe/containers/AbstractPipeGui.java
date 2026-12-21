@@ -8,12 +8,14 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.transfer.item.ItemUtil;
 import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 
 import java.util.ArrayList;
@@ -23,7 +25,7 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
 
     protected static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(PrettyPipes.ID, "textures/gui/pipe.png");
     private final List<Tab> tabs = new ArrayList<>();
-    private final ItemStack[] lastItems = new ItemStack[this.menu.tile.modules.size()];
+    private final List<ItemStack> lastItems = NonNullList.withSize(this.menu.tile.modules.size(), ItemStack.EMPTY);
 
     public AbstractPipeGui(T screenContainer, Inventory inv, Component titleIn) {
         super(screenContainer, inv, titleIn, 176, 171 + 32);
@@ -40,13 +42,13 @@ public abstract class AbstractPipeGui<T extends AbstractPipeContainer<?>> extend
         super.containerTick();
 
         var changed = false;
-        var it = this.menu.tile.streamModules().iterator();
-        while (it.hasNext()) {
-            var m = it.next();
-            if (!ItemStack.isSameItemSameComponents(this.lastItems[m.getMiddle()], m.getLeft())) {
-                this.lastItems[m.getMiddle()] = m.getLeft();
+        for (var i = 0; i < this.menu.tile.modules.size(); i++) {
+            var stack = ItemUtil.getStack(this.menu.tile.modules, i);
+            if (!ItemStack.isSameItemSameComponents(this.lastItems.get(i), stack)) {
+                this.lastItems.set(i, stack);
                 changed = true;
             }
+
         }
         if (changed)
             this.initTabs();
