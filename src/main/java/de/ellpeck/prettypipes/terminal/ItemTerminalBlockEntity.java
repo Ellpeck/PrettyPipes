@@ -203,12 +203,11 @@ public class ItemTerminalBlockEntity extends BlockEntity implements IPipeConnect
         for (var location : network.getOrderedNetworkItems(pipe.getBlockPos())) {
             for (var entry : location.getAllItems(this.level)) {
                 // make sure we can extract from this slot to display it
-                var extractable = location.getExtractableAmount(this.level, entry.getKey(), equalityTypes);
-                if (extractable <= 0)
+                if (location.getExtractableAmount(this.level, entry.getKey(), equalityTypes) <= 0)
                     continue;
                 var equatable = new EquatableItemResource(this.level.registryAccess(), entry.getLeft(), equalityTypes);
                 var item = items.computeIfAbsent(equatable, NetworkItem::new);
-                item.add(location, extractable);
+                item.add(location, entry.getRight());
             }
         }
         network.endProfile();
