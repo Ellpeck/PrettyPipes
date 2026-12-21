@@ -28,7 +28,7 @@ import java.util.function.Function;
 @SuppressWarnings("ALL")
 public final class Utility {
 
-    public static final Codec<ItemStacksResourceHandler> ITEM_STACKS_RESOURCE_HANDLER_CODEC = NonNullList.codecOf(ItemStack.CODEC).xmap(l -> new ItemStacksResourceHandler(l), h -> h.copyToList());
+    public static final Codec<ItemStacksResourceHandler> ITEM_STACKS_RESOURCE_HANDLER_CODEC = NonNullList.codecOf(ItemStack.OPTIONAL_CODEC).xmap(l -> new ItemStacksResourceHandler(l), h -> h.copyToList());
 
     public static <T extends BlockEntity> T getBlockEntity(Class<T> type, BlockGetter world, BlockPos pos) {
         var tile = world.getBlockEntity(pos);
