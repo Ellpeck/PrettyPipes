@@ -68,7 +68,7 @@ public class ActiveCraft implements ValueIOSerializable {
         ).toList();
         this.travelingIngredients = input.listOrEmpty("traveling_ingredients", ItemStack.CODEC).stream().toList();
         this.resultDestPipe = BlockPos.of(input.getLongOr("result_dest_pipe", 0));
-        this.result = input.read("result_stack_remain", ItemResource.CODEC).orElse(ItemResource.EMPTY);
+        this.result = input.read("result", ItemResource.CODEC).orElse(ItemResource.EMPTY);
         this.resultLeftToDeliver = input.getIntOr("result_left_to_deliver", 0);
         this.inProgress = input.getBooleanOr("in_progress", false);
         this.resultFound = input.getBooleanOr("result_found", false);
