@@ -46,7 +46,7 @@ public class ExtractionModuleItem extends ModuleItem {
             var network = PipeNetwork.get(tile.getLevel());
             for (var i = 0; i < handler.size(); i++) {
                 var resource = handler.getResource(i);
-                if (!filter.isAllowed(resource, dir))
+                if (resource.isEmpty() || !filter.isAllowed(resource, dir))
                     continue;
                 int canExtract;
                 try (var transaction = Transaction.openRoot()) {
@@ -57,7 +57,7 @@ public class ExtractionModuleItem extends ModuleItem {
                 var routed = network.routeItem(tile.getBlockPos(), tile.getBlockPos().relative(dir), resource, canExtract, this.preventOversending);
                 if (routed > 0) {
                     try (var transaction = Transaction.openRoot()) {
-                        handler.extract(i, resource, routed, transaction);
+                        handler.extract(resource, routed, transaction);
                         transaction.commit();
                     }
                     return;

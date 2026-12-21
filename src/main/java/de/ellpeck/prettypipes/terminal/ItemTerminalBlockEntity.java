@@ -68,9 +68,11 @@ public class ItemTerminalBlockEntity extends BlockEntity implements IPipeConnect
         if (terminal.level.getGameTime() % interval == 0) {
             for (var i = 6; i < 12; i++) {
                 var resource = terminal.items.getResource(i);
+                if (resource.isEmpty())
+                    continue;
                 int canExtract;
                 try (var transaction = Transaction.openRoot()) {
-                    canExtract = terminal.items.extract(resource, Integer.MAX_VALUE, transaction);
+                    canExtract = terminal.items.extract(i, resource, Integer.MAX_VALUE, transaction);
                 }
                 if (canExtract <= 0)
                     continue;
@@ -78,7 +80,7 @@ public class ItemTerminalBlockEntity extends BlockEntity implements IPipeConnect
                 if (extracted <= 0)
                     continue;
                 try (var transaction = Transaction.openRoot()) {
-                    terminal.items.extract(resource, extracted, transaction);
+                    terminal.items.extract(i, resource, extracted, transaction);
                     transaction.commit();
                 }
                 break;
