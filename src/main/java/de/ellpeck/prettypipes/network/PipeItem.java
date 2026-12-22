@@ -93,56 +93,74 @@ public class PipeItem implements IPipeItem {
 
     @Override
     public void updateInPipe(PipeBlockEntity currPipe) {
+        this.moveInPipe(currPipe.getLevel(), currPipe.getBlockPos());
+    }
+
+    @Override
+    public void updateInPipe(Level level, BlockPos pos) {
+        // regular pipes go through the block entity overload so existing subclass overrides don't break
+        var pipe = PipeNetwork.get(level).getPipe(pos);
+        if (pipe != null) {
+            this.updateInPipe(pipe);
+        } else {
+            this.moveInPipe(level, pos);
+        }
+    }
+
+    private void moveInPipe(Level level, BlockPos currPos) {
         // this prevents pipes being updated after one another
         // causing an item that just switched to tick twice
-        var worldTick = currPipe.getLevel().getGameTime();
+        var worldTick = level.getGameTime();
         if (this.lastWorldTick == worldTick)
             return;
         this.lastWorldTick = worldTick;
 
+        var network = PipeNetwork.get(level);
         var motionLeft = this.speed;
         while (motionLeft > 0) {
             var currSpeed = Math.min(0.25F, motionLeft);
             motionLeft -= currSpeed;
 
             var myPos = BlockPos.containing(this.x, this.y, this.z);
-            if (!myPos.equals(currPipe.getBlockPos()) && (currPipe.getBlockPos().equals(this.getDestPipe()) || !myPos.equals(this.startInventory))) {
+            if (!myPos.equals(currPos) && (currPos.equals(this.getDestPipe()) || !myPos.equals(this.startInventory))) {
                 // we're done with the current pipe, so switch to the next one
-                currPipe.getItems().remove(this);
-                var next = this.getNextTile(currPipe, true);
+                network.getItemsInPipe(currPos).remove(this);
+                var next = this.getNextPipe(level, currPos, true);
                 if (next == null) {
-                    if (!currPipe.getLevel().isClientSide) {
-                        if (currPipe.getBlockPos().equals(this.getDestPipe())) {
+                    if (!level.isClientSide) {
+                        if (currPos.equals(this.getDestPipe())) {
                             // ...or store in our destination container if we reached our destination
-                            this.stack = this.store(currPipe);
+                            var destPipe = network.getPipe(currPos);
+                            if (destPipe != null)
+                                this.stack = this.store(destPipe);
                             if (!this.stack.isEmpty())
-                                this.onPathObstructed(currPipe, true);
+                                this.onPathObstructed(level, currPos, true);
                         } else {
-                            this.onPathObstructed(currPipe, false);
+                            this.onPathObstructed(level, currPos, false);
                         }
                     }
                     return;
                 } else {
-                    next.getItems().add(this);
-                    currPipe = next;
+                    network.getItemsInPipe(next).add(this);
+                    currPos = next;
                 }
             } else {
                 var dist = this.currGoalPos.distToLowCornerSqr(this.x - 0.5F, this.y - 0.5F, this.z - 0.5F);
                 if (dist < currSpeed * currSpeed) {
                     // we're past the start of the pipe, so move to the center of the next pipe
                     BlockPos nextPos;
-                    var next = this.getNextTile(currPipe, false);
-                    if (next == null || next == currPipe) {
-                        if (currPipe.getBlockPos().equals(this.getDestPipe())) {
+                    var next = this.getNextPipe(level, currPos, false);
+                    if (next == null || next.equals(currPos)) {
+                        if (currPos.equals(this.getDestPipe())) {
                             nextPos = this.destInventory;
                         } else {
-                            currPipe.getItems().remove(this);
-                            if (!currPipe.getLevel().isClientSide)
-                                this.onPathObstructed(currPipe, false);
+                            network.getItemsInPipe(currPos).remove(this);
+                            if (!level.isClientSide)
+                                this.onPathObstructed(level, currPos, false);
                             return;
                         }
                     } else {
-                        nextPos = next.getBlockPos();
+                        nextPos = next;
                     }
                     var tolerance = 0.001F;
                     if (dist >= tolerance * tolerance) {
@@ -174,23 +192,37 @@ public class PipeItem implements IPipeItem {
         }
     }
 
+    protected void onPathObstructed(Level level, BlockPos pos, boolean tryReturn) {
+        // regular pipes go through the block entity overload so existing subclass overrides don't break
+        var pipe = PipeNetwork.get(level).getPipe(pos);
+        if (pipe != null) {
+            this.onPathObstructed(pipe, tryReturn);
+        } else {
+            this.handlePathObstructed(level, pos, tryReturn);
+        }
+    }
+
     protected void onPathObstructed(PipeBlockEntity currPipe, boolean tryReturn) {
-        if (currPipe.getLevel().isClientSide)
+        this.handlePathObstructed(currPipe.getLevel(), currPipe.getBlockPos(), tryReturn);
+    }
+
+    private void handlePathObstructed(Level level, BlockPos pos, boolean tryReturn) {
+        if (level.isClientSide)
             return;
-        var network = PipeNetwork.get(currPipe.getLevel());
+        var network = PipeNetwork.get(level);
         if (tryReturn) {
             // first time: we try to return to our input chest
-            if (!this.retryOnObstruction && network.routeItemToLocation(currPipe.getBlockPos(), this.destInventory, this.getStartPipe(), this.startInventory, this.stack, speed -> this)) {
+            if (!this.retryOnObstruction && network.routeItemToLocation(pos, this.destInventory, this.getStartPipe(), this.startInventory, this.stack, speed -> this)) {
                 this.retryOnObstruction = true;
                 return;
             }
             // second time: we arrived at our input chest, it is full, so we try to find a different goal location
-            var remain = network.routeItem(currPipe.getBlockPos(), this.destInventory, this.stack, (stack, speed) -> this, false);
+            var remain = network.routeItem(pos, this.destInventory, this.stack, (stack, speed) -> this, false);
             if (!remain.isEmpty())
-                this.drop(currPipe.getLevel(), remain.copy());
+                this.drop(level, remain.copy());
         } else {
             // if all re-routing attempts fail, we drop
-            this.drop(currPipe.getLevel(), this.stack);
+            this.drop(level, this.stack);
         }
     }
 
@@ -206,13 +238,27 @@ public class PipeItem implements IPipeItem {
     }
 
     protected PipeBlockEntity getNextTile(PipeBlockEntity currPipe, boolean progress) {
+        var pos = this.getNextPipe(currPipe.getLevel(), currPipe.getBlockPos(), progress);
+        return pos != null ? PipeNetwork.get(currPipe.getLevel()).getPipe(pos) : null;
+    }
+
+    protected BlockPos getNextPipe(Level level, BlockPos currPos, boolean progress) {
         if (this.path.size() <= this.currentTile + 1)
             return null;
         var pos = this.path.get(this.currentTile + 1);
         if (progress)
             this.currentTile++;
-        var network = PipeNetwork.get(currPipe.getLevel());
-        return network.getPipe(pos);
+        // single-pipe routes list the same pipe twice (see compilePath)
+        if (pos.equals(currPos))
+            return pos;
+        // regular pipes only need to exist, as before; other mods' pipes must connect back toward us
+        var network = PipeNetwork.get(level);
+        if (network.getPipe(pos) != null)
+            return pos;
+        var side = Utility.getDirectionFromOffset(currPos, pos);
+        if (side == null || network.getConnectedPipe(pos, side) == null)
+            return null;
+        return pos;
     }
 
     protected BlockPos getStartPipe() {
@@ -280,6 +326,23 @@ public class PipeItem implements IPipeItem {
     @Override
     @OnlyIn(Dist.CLIENT)
     public void render(PipeBlockEntity tile, PoseStack matrixStack, Random random, float partialTicks, int light, int overlay, MultiBufferSource source) {
+        this.renderItem(tile.getLevel(), matrixStack, random, partialTicks, light, overlay, source);
+    }
+
+    @Override
+    @OnlyIn(Dist.CLIENT)
+    public void render(Level level, BlockPos pos, PoseStack matrixStack, Random random, float partialTicks, int light, int overlay, MultiBufferSource source) {
+        // regular pipes go through the block entity overload so existing subclass overrides don't break
+        var pipe = PipeNetwork.get(level).getPipe(pos);
+        if (pipe != null) {
+            this.render(pipe, matrixStack, random, partialTicks, light, overlay, source);
+        } else {
+            this.renderItem(level, matrixStack, random, partialTicks, light, overlay, source);
+        }
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    private void renderItem(Level level, PoseStack matrixStack, Random random, float partialTicks, int light, int overlay, MultiBufferSource source) {
         matrixStack.translate(
             Mth.lerp(partialTicks, this.lastX, this.x),
             Mth.lerp(partialTicks, this.lastY, this.y),
@@ -306,7 +369,7 @@ public class PipeItem implements IPipeItem {
                     (random.nextFloat() * 2.0F - 1.0F) * 0.25F * 0.5F,
                     (random.nextFloat() * 2.0F - 1.0F) * 0.25F * 0.5F);
             }
-            Minecraft.getInstance().getItemRenderer().renderStatic(this.stack, ItemDisplayContext.GROUND, light, overlay, matrixStack, source, tile.getLevel(), 0);
+            Minecraft.getInstance().getItemRenderer().renderStatic(this.stack, ItemDisplayContext.GROUND, light, overlay, matrixStack, source, level, 0);
             matrixStack.popPose();
         }
     }
