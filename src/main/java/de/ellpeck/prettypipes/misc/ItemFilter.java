@@ -60,23 +60,6 @@ public class ItemFilter {
         return slots;
     }
 
-    public List<AbstractWidget> getButtons(Screen gui, int x, int y, boolean rightAligned) {
-        List<AbstractWidget> buttons = new ArrayList<>();
-        if (this.canModifyWhitelist) {
-            var whitelistText = (Supplier<String>) () -> "info." + PrettyPipes.ID + "." + (this.isWhitelist ? "whitelist" : "blacklist");
-            var tooltip = (Supplier<Tooltip>) () -> Tooltip.create(Component.translatable(whitelistText.get() + ".description").withStyle(ChatFormatting.GRAY));
-            buttons.add(Button.builder(Component.translatable(whitelistText.get()), button -> {
-                PacketButton.sendAndExecute(this.pipe.getBlockPos(), PacketButton.ButtonResult.FILTER_CHANGE, List.of(0));
-                button.setMessage(Component.translatable(whitelistText.get()));
-                button.setTooltip(tooltip.get());
-            }).bounds(x - 20, y, 20, 20).tooltip(tooltip.get()).build());
-        }
-        if (this.canPopulateFromInventories) {
-            buttons.add(Button.builder(Component.translatable("info." + PrettyPipes.ID + ".populate"), button -> PacketButton.sendAndExecute(this.pipe.getBlockPos(), PacketButton.ButtonResult.FILTER_CHANGE, List.of(1))).bounds(x - 42, y, 20, 20).tooltip(Tooltip.create(Component.translatable("info." + PrettyPipes.ID + ".populate.description").withStyle(ChatFormatting.GRAY))).build());
-        }
-        return buttons;
-    }
-
     public void onButtonPacket(IFilteredContainer menu, int id) {
         if (id == 0 && this.canModifyWhitelist) {
             this.isWhitelist = !this.isWhitelist;
@@ -172,6 +155,25 @@ public class ItemFilter {
         ).apply(i, Data::new));
         public static final DataComponentType<Data> TYPE = DataComponentType.<Data>builder().persistent(Data.CODEC).cacheEncoding().build();
 
+    }
+
+    public static class Widget {
+        public static List<AbstractWidget> getButtons(ItemFilter filter, Screen gui, int x, int y, boolean rightAligned) {
+            List<AbstractWidget> buttons = new ArrayList<>();
+            if (filter.canModifyWhitelist) {
+                var whitelistText = (Supplier<String>) () -> "info." + PrettyPipes.ID + "." + (filter.isWhitelist ? "whitelist" : "blacklist");
+                var tooltip = (Supplier<Tooltip>) () -> Tooltip.create(Component.translatable(whitelistText.get() + ".description").withStyle(ChatFormatting.GRAY));
+                buttons.add(Button.builder(Component.translatable(whitelistText.get()), button -> {
+                    PacketButton.sendAndExecute(filter.pipe.getBlockPos(), PacketButton.ButtonResult.FILTER_CHANGE, List.of(0));
+                    button.setMessage(Component.translatable(whitelistText.get()));
+                    button.setTooltip(tooltip.get());
+                }).bounds(x - 20, y, 20, 20).tooltip(tooltip.get()).build());
+            }
+            if (filter.canPopulateFromInventories) {
+                buttons.add(Button.builder(Component.translatable("info." + PrettyPipes.ID + ".populate"), button -> PacketButton.sendAndExecute(filter.pipe.getBlockPos(), PacketButton.ButtonResult.FILTER_CHANGE, List.of(1))).bounds(x - 42, y, 20, 20).tooltip(Tooltip.create(Component.translatable("info." + PrettyPipes.ID + ".populate.description").withStyle(ChatFormatting.GRAY))).build());
+            }
+            return buttons;
+        }
     }
 
 }

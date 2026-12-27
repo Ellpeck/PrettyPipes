@@ -11,8 +11,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.client.gui.widget.ExtendedButton;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.apache.commons.lang3.ArrayUtils;
@@ -36,24 +34,6 @@ public class DirectionSelector {
         this.moduleSlot = moduleSlot;
         this.pipe = pipe;
         this.load();
-    }
-
-    public AbstractWidget getButton(int x, int y) {
-        return new ExtendedButton(x, y, 100, 20, Component.translatable("info." + PrettyPipes.ID + ".populate"), button ->
-            PacketButton.sendAndExecute(this.pipe.getBlockPos(), PacketButton.ButtonResult.DIRECTION_SELECTOR, List.of())) {
-            @Override
-            public Component getMessage() {
-                var pipe = DirectionSelector.this.pipe;
-                var dir = DirectionSelector.this.direction;
-                var msg = Component.translatable("dir." + PrettyPipes.ID + "." + (dir != null ? dir.getName() : "all"));
-                if (dir != null) {
-                    var blockName = pipe.getItemHandler(dir) != null ? pipe.getLevel().getBlockState(pipe.getBlockPos().relative(dir)).getBlock().getName() : null;
-                    if (blockName != null)
-                        msg = msg.append(" (").append(blockName).append(")");
-                }
-                return msg;
-            }
-        };
     }
 
     public void advanceDirection() {
@@ -123,4 +103,23 @@ public class DirectionSelector {
 
     }
 
+    public static class Widget {
+        public static AbstractWidget getButton(DirectionSelector selector, int x, int y) {
+            return new ExtendedButton(x, y, 100, 20, Component.translatable("info." + PrettyPipes.ID + ".populate"), button ->
+                PacketButton.sendAndExecute(selector.pipe.getBlockPos(), PacketButton.ButtonResult.DIRECTION_SELECTOR, List.of())) {
+                @Override
+                public Component getMessage() {
+                    var pipe = selector.pipe;
+                    var dir = selector.direction;
+                    var msg = Component.translatable("dir." + PrettyPipes.ID + "." + (dir != null ? dir.getName() : "all"));
+                    if (dir != null) {
+                        var blockName = pipe.getItemHandler(dir) != null ? pipe.getLevel().getBlockState(pipe.getBlockPos().relative(dir)).getBlock().getName() : null;
+                        if (blockName != null)
+                            msg = msg.append(" (").append(blockName).append(")");
+                    }
+                    return msg;
+                }
+            };
+        }
+    }
 }
