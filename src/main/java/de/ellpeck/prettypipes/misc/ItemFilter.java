@@ -75,7 +75,7 @@ public class ItemFilter {
                     continue;
                 for (var i = 0; i < handler.size(); i++) {
                     var resource = handler.getResource(i);
-                    if (resource.isEmpty() || this.isFiltered(resource, null))
+                    if (resource.isEmpty() || this.isFiltered(resource, null) || Utility.isTooLarge(resource.toStack()))
                         continue;
                     // try inserting into ourselves and any filter increase modifiers
                     for (var filter : filters) {
