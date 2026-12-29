@@ -91,7 +91,7 @@ public class ItemFilter {
                     continue;
                 for (var i = 0; i < handler.getSlots(); i++) {
                     var stack = handler.getStackInSlot(i);
-                    if (stack.isEmpty() || this.isFiltered(stack, null))
+                    if (stack.isEmpty() || this.isFiltered(stack, null) || Utility.isTooLarge(stack))
                         continue;
                     var copy = stack.copy();
                     copy.setCount(1);

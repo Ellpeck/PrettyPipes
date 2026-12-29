@@ -1,5 +1,6 @@
 package de.ellpeck.prettypipes.misc;
 
+import de.ellpeck.prettypipes.Utility;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -30,11 +31,18 @@ public class FilterSlot extends SlotItemHandler {
     public void slotClick(AbstractContainerMenu menu, ItemStack itemStack) {
         this.slotClickMethod(this.getItem(), itemStack);
     }
+
     private void slotClick(AbstractContainerMenu menu) {
         var heldStack = menu.getCarried();
         var stackInSlot = this.getItem();
 
         slotClickMethod(stackInSlot, heldStack);
+    }
+
+    @Override
+    public void set(ItemStack stack) {
+        if (!Utility.isTooLarge(stack))
+            super.set(stack);
     }
 
     private void slotClickMethod(ItemStack stackInSlot, ItemStack itemStack) {

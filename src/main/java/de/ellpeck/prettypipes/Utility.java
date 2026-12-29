@@ -2,6 +2,7 @@ package de.ellpeck.prettypipes;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.Unpooled;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
@@ -12,8 +13,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtAccounterException;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
@@ -166,6 +172,25 @@ public final class Utility {
         var ret = new ItemStackHandler();
         copyInto(handler, ret);
         return ret;
+    }
+
+    public static boolean isTooLarge(ItemStack stack) {
+        var patch = stack.getComponentsPatch();
+        if (patch.isEmpty())
+            return false;
+        // vanilla uses 512, see NbtAccounter.MAX_STACK_DEPTH. We use a lower bound just to be safe, so we divide by 4
+        var codec = ByteBufCodecs.fromCodec(DataComponentPatch.CODEC, () -> new NbtAccounter(2097152 / 4, 512 / 4));
+        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            codec.encode(buf, patch);
+            codec.decode(buf);
+            return false;
+        } catch (NbtAccounterException e) {
+            PrettyPipes.LOGGER.warn("Item stack " + stack + " is too large or deeply nested to put into a filter slot", e);
+            return true;
+        } finally {
+            buf.release();
+        }
     }
 
     public interface IMergeItemStack {
