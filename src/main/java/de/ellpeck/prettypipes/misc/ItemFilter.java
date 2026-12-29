@@ -79,6 +79,9 @@ public class ItemFilter {
                         continue;
                     // try inserting into ourselves and any filter increase modifiers
                     for (var filter : filters) {
+                        // since items are saved as copies rather than modified, we need to use this instance here to make it display to players correctly
+                        if (filter.moduleSlot == this.moduleSlot)
+                            filter = this;
                         try (var transaction = Transaction.openRoot()) {
                             if (ResourceHandlerUtil.insertStacking(filter.content, resource, 1, transaction) > 0) {
                                 transaction.commit();
@@ -103,6 +106,9 @@ public class ItemFilter {
         var types = ItemFilter.getEqualityTypes(this.pipe);
         // also check if any filter increase modules have the item we need
         for (var handler : this.pipe.getFilters(direction)) {
+            // since items are saved as copies rather than modified, we need to use this instance here to make it display to players correctly
+            if (handler.moduleSlot == this.moduleSlot)
+                handler = this;
             for (var i = 0; i < handler.content.size(); i++) {
                 var filter = handler.content.getResource(i);
                 if (filter.isEmpty())
