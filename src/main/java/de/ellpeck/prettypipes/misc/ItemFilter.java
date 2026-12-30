@@ -56,7 +56,7 @@ public class ItemFilter {
     public List<Slot> getSlots(int x, int y) {
         List<Slot> slots = new ArrayList<>();
         for (var i = 0; i < this.content.size(); i++)
-            slots.add(new FilterSlot(this.content, this.content::set, i, x + i % 9 * 18, y + i / 9 * 18, true));
+            slots.add(new FilterSlot(this.content, this.content::set, i, x + i % 9 * 18, y + i / 9 * 18, true, this.pipe.getLevel().registryAccess()));
         return slots;
     }
 
@@ -75,7 +75,7 @@ public class ItemFilter {
                     continue;
                 for (var i = 0; i < handler.size(); i++) {
                     var resource = handler.getResource(i);
-                    if (resource.isEmpty() || this.isFiltered(resource, null) || Utility.isTooLarge(resource.toStack()))
+                    if (resource.isEmpty() || this.isFiltered(resource, null) || Utility.isTooLarge(resource.toStack(), this.pipe.getLevel().registryAccess()))
                         continue;
                     // try inserting into ourselves and any filter increase modifiers
                     for (var filter : filters) {

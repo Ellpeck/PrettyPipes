@@ -8,10 +8,12 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtAccounterException;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -24,6 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.apache.commons.lang3.tuple.Pair;
@@ -116,13 +119,13 @@ public final class Utility {
             e.connection.send(packet);
     }
 
-    public static boolean isTooLarge(ItemStack stack) {
+    public static boolean isTooLarge(ItemStack stack, RegistryAccess registryAccess) {
         var patch = stack.getComponentsPatch();
         if (patch.isEmpty())
             return false;
-        // vanilla uses 512, see NbtAccounter.MAX_STACK_DEPTH. We use a lower bound just to be safe, so we divide by 4
-        var codec = ByteBufCodecs.fromCodec(DataComponentPatch.CODEC, () -> new NbtAccounter(NbtAccounter.DEFAULT_NBT_QUOTA / 4, 512 / 4));
-        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        // vanilla uses 512, see NbtAccounter.MAX_STACK_DEPTH. We use a lower bound just to be safe, so we divide by 8
+        var codec = ByteBufCodecs.fromCodecWithRegistries(DataComponentPatch.CODEC, () -> new NbtAccounter(NbtAccounter.DEFAULT_NBT_QUOTA / 8, 512 / 8));
+        var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registryAccess, ConnectionType.NEOFORGE);
         try {
             codec.encode(buf, patch);
             codec.decode(buf);

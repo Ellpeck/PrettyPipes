@@ -36,7 +36,7 @@ public class CraftingModuleContainer extends AbstractPipeContainer<CraftingModul
             }
         };
         for (var i = 0; i < this.input.size(); i++)
-            this.addSlot(new FilterSlot(this.input, this.input::set, i, (176 - this.input.size() * 18) / 2 + 1 + i % 9 * 18, 17 + 32 + i / 9 * 18, false));
+            this.addSlot(new FilterSlot(this.input, this.input::set, i, (176 - this.input.size() * 18) / 2 + 1 + i % 9 * 18, 17 + 32 + i / 9 * 18, false, this.tile.getLevel().registryAccess()));
 
         this.output = new ItemStacksResourceHandler(contents.output().copyToList()) {
             @Override
@@ -46,7 +46,7 @@ public class CraftingModuleContainer extends AbstractPipeContainer<CraftingModul
             }
         };
         for (var i = 0; i < this.output.size(); i++)
-            this.addSlot(new FilterSlot(this.output, this.output::set, i, (176 - this.output.size() * 18) / 2 + 1 + i % 9 * 18, 85 + i / 9 * 18, false));
+            this.addSlot(new FilterSlot(this.output, this.output::set, i, (176 - this.output.size() * 18) / 2 + 1 + i % 9 * 18, 85 + i / 9 * 18, false, this.tile.getLevel().registryAccess()));
     }
 
     @Override

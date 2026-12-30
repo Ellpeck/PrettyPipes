@@ -1,6 +1,7 @@
 package de.ellpeck.prettypipes.misc;
 
 import de.ellpeck.prettypipes.Utility;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -13,10 +14,12 @@ import org.jetbrains.annotations.NotNull;
 public class FilterSlot extends ResourceHandlerSlot {
 
     private final boolean onlyOneItem;
+    private final RegistryAccess registryAccess;
 
-    public FilterSlot(ResourceHandler<ItemResource> handler, IndexModifier<ItemResource> slotModifier, int handlerSlot, int xPosition, int yPosition, boolean onlyOneItem) {
+    public FilterSlot(ResourceHandler<ItemResource> handler, IndexModifier<ItemResource> slotModifier, int handlerSlot, int xPosition, int yPosition, boolean onlyOneItem, RegistryAccess registryAccess) {
         super(handler, slotModifier, handlerSlot, xPosition, yPosition);
         this.onlyOneItem = onlyOneItem;
+        this.registryAccess = registryAccess;
     }
 
     public static boolean checkFilter(AbstractContainerMenu menu, int slotId) {
@@ -42,7 +45,7 @@ public class FilterSlot extends ResourceHandlerSlot {
 
     @Override
     protected void setStackCopy(ItemStack stack) {
-        if (!Utility.isTooLarge(stack))
+        if (!Utility.isTooLarge(stack, this.registryAccess))
             super.setStackCopy(stack);
     }
 
