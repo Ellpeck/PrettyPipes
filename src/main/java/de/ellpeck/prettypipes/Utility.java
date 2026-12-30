@@ -187,7 +187,6 @@ public final class Utility {
         try {
             codec.encode(buf, patch);
             codec.decode(buf);
-            System.out.println("Could decode " + stack);
             return false;
         } catch (NbtAccounterException e) {
             PrettyPipes.LOGGER.warn("Item stack " + stack + " is too large or deeply nested to put into a filter slot", e);
