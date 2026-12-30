@@ -13,10 +13,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtAccounterException;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -31,6 +33,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.common.util.INBTSerializable;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -174,16 +177,17 @@ public final class Utility {
         return ret;
     }
 
-    public static boolean isTooLarge(ItemStack stack) {
+    public static boolean isTooLarge(ItemStack stack, RegistryAccess registryAccess) {
         var patch = stack.getComponentsPatch();
         if (patch.isEmpty())
             return false;
-        // vanilla uses 512, see NbtAccounter.MAX_STACK_DEPTH. We use a lower bound just to be safe, so we divide by 4
-        var codec = ByteBufCodecs.fromCodec(DataComponentPatch.CODEC, () -> new NbtAccounter(2097152 / 4, 512 / 4));
-        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        // vanilla uses 512, see NbtAccounter.MAX_STACK_DEPTH. We use a lower bound just to be safe, so we divide by 8
+        var codec = ByteBufCodecs.fromCodecWithRegistries(DataComponentPatch.CODEC, () -> new NbtAccounter(2097152 / 8, 512 / 8));
+        var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registryAccess, ConnectionType.NEOFORGE);
         try {
             codec.encode(buf, patch);
             codec.decode(buf);
+            System.out.println("Could decode " + stack);
             return false;
         } catch (NbtAccounterException e) {
             PrettyPipes.LOGGER.warn("Item stack " + stack + " is too large or deeply nested to put into a filter slot", e);

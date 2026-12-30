@@ -54,7 +54,7 @@ public class ItemFilter {
     public List<Slot> getSlots(int x, int y) {
         List<Slot> slots = new ArrayList<>();
         for (var i = 0; i < this.content.getSlots(); i++)
-            slots.add(new FilterSlot(this.content, i, x + i % 9 * 18, y + i / 9 * 18, true));
+            slots.add(new FilterSlot(this.content, i, x + i % 9 * 18, y + i / 9 * 18, true, this.pipe.getLevel().registryAccess()));
         return slots;
     }
 
@@ -91,7 +91,7 @@ public class ItemFilter {
                     continue;
                 for (var i = 0; i < handler.getSlots(); i++) {
                     var stack = handler.getStackInSlot(i);
-                    if (stack.isEmpty() || this.isFiltered(stack, null) || Utility.isTooLarge(stack))
+                    if (stack.isEmpty() || this.isFiltered(stack, null) || Utility.isTooLarge(stack, this.pipe.getLevel().registryAccess()))
                         continue;
                     var copy = stack.copy();
                     copy.setCount(1);
