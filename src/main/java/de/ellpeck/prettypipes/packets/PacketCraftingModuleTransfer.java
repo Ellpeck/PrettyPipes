@@ -1,7 +1,9 @@
 package de.ellpeck.prettypipes.packets;
 
 import de.ellpeck.prettypipes.PrettyPipes;
+import de.ellpeck.prettypipes.Utility;
 import de.ellpeck.prettypipes.pipe.modules.craft.CraftingModuleContainer;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -31,16 +33,20 @@ public record PacketCraftingModuleTransfer(List<ItemStack> inputs, List<ItemStac
     public static void onMessage(PacketCraftingModuleTransfer message, IPayloadContext ctx) {
         var player = ctx.player();
         if (player.containerMenu instanceof CraftingModuleContainer container) {
-            PacketCraftingModuleTransfer.copy(container.input, message.inputs);
-            PacketCraftingModuleTransfer.copy(container.output, message.outputs);
+            PacketCraftingModuleTransfer.copy(container.input, message.inputs, player.level().registryAccess());
+            PacketCraftingModuleTransfer.copy(container.output, message.outputs, player.level().registryAccess());
             container.modified = true;
             container.broadcastChanges();
         }
     }
 
-    private static void copy(ItemStackHandler container, List<ItemStack> contents) {
-        for (var i = 0; i < container.getSlots(); i++)
-            container.setStackInSlot(i, i < contents.size() ? contents.get(i) : ItemStack.EMPTY);
+    private static void copy(ItemStackHandler container, List<ItemStack> contents, RegistryAccess registryAccess) {
+        for (var i = 0; i < container.getSlots(); i++) {
+            var stack = i < contents.size() ? contents.get(i) : ItemStack.EMPTY;
+            if (Utility.isTooLarge(stack, registryAccess))
+                stack = ItemStack.EMPTY;
+            container.setStackInSlot(i, stack);
+        }
     }
 
 }
